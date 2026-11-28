@@ -6,7 +6,7 @@ import AdminPortal from './AdminPortal'
 import ContributionDialog from './ContributionDialog'
 import ProfileDialog from './ProfileDialog'
 import { requestJson } from './api'
-import hyenaImage from '../hyena.png'
+import hyenaImage from '../hyena.webp'
 
 const scrollToSection = (event, sectionId) => {
   event.preventDefault()
