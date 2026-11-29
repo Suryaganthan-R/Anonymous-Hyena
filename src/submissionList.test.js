@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { filterByStatus, paginate, searchSubmissions, searchUsers, USERS_PER_PAGE } from './submissionList.js'
+import { filterByStatus, paginate, searchOwnProjects, searchSubmissions, searchUsers, USERS_PER_PAGE } from './submissionList.js'
 
 const submissions = [
   { id: '1', name: 'ctrl_z', category: 'Tool', status: 'approved', submitterName: 'Asha', repoUrl: 'https://github.com/asha/ctrl_z' },
@@ -49,4 +49,17 @@ test('the user directory shows ten users a page', () => {
   const users = Array.from({ length: 23 }, (_, index) => index)
   assert.equal(paginate(users, 1, USERS_PER_PAGE).items.length, 10)
   assert.deepEqual(paginate(users, 3, USERS_PER_PAGE), { items: [20, 21, 22], page: 3, pageCount: 3, first: 21, last: 23 })
+})
+
+test('own project search covers name, text, state and skills', () => {
+  const projects = [
+    { id: 'a', name: 'Ciphera', category: 'Tool', status: 'approved', hidden: false, description: 'A CTF platform', helpSkills: ['React'] },
+    { id: 'b', name: 'Packet Lab', category: 'Research', status: 'approved', hidden: true, helpDetails: 'Needs docs', helpSkills: [] },
+    { id: 'c', name: 'Hash Hunt', category: 'Tool', status: 'pending', hidden: false },
+  ]
+  assert.deepEqual(ids(searchOwnProjects(projects, 'react')), ['a'])
+  assert.deepEqual(ids(searchOwnProjects(projects, 'approved')), ['a'])
+  assert.deepEqual(ids(searchOwnProjects(projects, 'hidden docs')), ['b'])
+  assert.deepEqual(ids(searchOwnProjects(projects, 'tool pending')), ['c'])
+  assert.deepEqual(ids(searchOwnProjects(projects, '')), ['a', 'b', 'c'])
 })

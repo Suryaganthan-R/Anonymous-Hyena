@@ -931,6 +931,8 @@ button:disabled:hover {
 .readme-frame { background: #0a0918; }
 .detail-page .detail-panel { --fill: rgba(11, 11, 26, 0.95); }
 .detail-page .detail-panel.history-panel { --fill: #0a0918; }
+.my-projects-toolbar .search-field input:not(:focus) { border-color: rgba(190, 160, 255, 0.75); }
+.my-projects-toolbar .search-field input::placeholder { color: var(--muted); }
 .detail-page :where(.secondary-button) { border-color: rgba(190, 160, 255, 0.75); background: rgba(30, 24, 64, 0.9); }
 .community-interested li { background: rgba(30, 24, 64, 0.7); }
 .community-interested a:hover { color: var(--cyan); }
