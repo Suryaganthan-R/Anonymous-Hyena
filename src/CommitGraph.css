@@ -1,0 +1,165 @@
+/*
+ * Layout and default colours of the commit history panel. The themes override the
+ * --graph-* values. Only this panel is opaque; the page background stays visible.
+ */
+
+.history-panel {
+  --graph-lane-1: #22d3ee;
+  --graph-lane-2: #c084fc;
+  --graph-lane-3: #34d399;
+  --graph-lane-4: #fbbf24;
+  --graph-lane-5: #60a5fa;
+  --graph-lane-6: #fb7185;
+  --graph-ink: #f1f5f9;
+  --graph-muted: #a8b3cf;
+  --graph-surface: #111a2e;
+  --graph-line: #475569;
+  --graph-grid: rgba(148, 163, 184, 0.14);
+  --graph-stage: #070c17;
+  --graph-outline: ;
+  --graph-glow: 0;
+  background: #0b1220;
+}
+
+.history-summary,
+.history-hint {
+  margin: 8px 0 12px;
+  color: var(--graph-muted);
+  font-size: 0.84rem;
+}
+
+.history-hint { margin: 8px 0 14px; font-size: 0.76rem; }
+
+.history-stage {
+  position: relative;
+  overflow: hidden;
+  border: 1px solid var(--graph-line);
+  border-radius: 8px;
+  background: var(--graph-stage);
+}
+
+.history-canvas {
+  display: block;
+  width: 100%;
+  height: clamp(320px, 52vh, 480px);
+  cursor: grab;
+  /* A vertical swipe still scrolls the page on touch screens. */
+  touch-action: pan-y;
+  user-select: none;
+}
+
+.history-canvas:focus-visible {
+  outline: 2px solid var(--graph-ink);
+  outline-offset: -4px;
+}
+
+.history-view-controls {
+  position: absolute;
+  right: 10px;
+  bottom: 10px;
+  display: flex;
+  gap: 6px;
+}
+
+.history-view-controls button {
+  width: 34px;
+  height: 34px;
+  border: 1px solid var(--graph-line);
+  border-radius: 6px;
+  background: var(--graph-surface);
+  color: var(--graph-ink);
+  font-size: 1.05rem;
+  cursor: pointer;
+}
+
+.history-view-controls button:hover { border-color: var(--graph-ink); }
+
+.history-timeline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.history-timeline button { padding: 0.55rem 0.85rem; }
+.history-timeline button:disabled { opacity: 0.45; }
+
+.history-timeline input {
+  flex: 1 1 140px;
+  min-width: 0;
+  accent-color: var(--graph-lane-2);
+  cursor: pointer;
+}
+
+.history-commit {
+  display: grid;
+  gap: 6px;
+  justify-items: start;
+  margin-top: 14px;
+  padding: 14px;
+  border: 1px solid var(--graph-line);
+  border-radius: 8px;
+  background: var(--graph-surface);
+  overflow-wrap: anywhere;
+}
+
+.history-commit strong { color: var(--graph-ink); }
+.history-commit span { color: var(--graph-muted); font-size: 0.84rem; }
+
+.history-more { margin-top: 12px; }
+
+.history-list { margin-top: 14px; }
+.history-list summary { color: var(--graph-ink); cursor: pointer; font-weight: 700; }
+
+.history-list ol {
+  max-height: 280px;
+  overflow-y: auto;
+  margin: 10px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.history-list button {
+  display: grid;
+  width: 100%;
+  padding: 8px 10px;
+  border: 0;
+  border-bottom: 1px solid var(--graph-grid);
+  background: transparent;
+  color: var(--graph-ink);
+  text-align: left;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.history-list button span:last-child { color: var(--graph-muted); font-size: 0.76rem; }
+.history-list button:hover,
+.history-list button[aria-current="true"] { background: var(--graph-surface); }
+
+.history-message {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 12px;
+  min-height: 320px;
+  color: var(--graph-muted);
+  text-align: center;
+}
+
+@media (min-width: 761px) {
+  .detail-grid.detail-grid-history {
+    grid-template-columns: minmax(230px, 0.55fr) minmax(0, 1.45fr);
+    align-items: start;
+  }
+}
+
+/* The sign-in prompt shown to visitors in place of the projects. */
+.empty-state-card.project-gate {
+  flex-direction: column;
+  gap: 14px;
+  padding: 36px 20px;
+}
+
+.project-gate h2,
+.project-gate p { margin: 0; }
+.project-gate button { display: inline-flex; align-items: center; gap: 10px; }

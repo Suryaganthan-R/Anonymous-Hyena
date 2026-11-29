@@ -10,6 +10,7 @@ import './App.css'
 import './Workflow.css'
 import { navItems, stats, projectCategories, projectCatalog } from './data/siteData'
 import AdminPortal from './AdminPortal'
+import CommitGraph from './CommitGraph'
 import ContributionDialog from './ContributionDialog'
 import CookieCard from './CookieCard'
 import GitHubButton from './GitHubButton'
@@ -75,7 +76,7 @@ function NotificationCenter({ userId }) {
   )
 }
 
-function ProjectDetails({ project, onBack }) {
+function ProjectDetails({ project, theme, onBack }) {
   return (
     <main className="detail-page">
       <button type="button" className="text-link back-link" onClick={onBack}>← Back to projects</button>
@@ -90,7 +91,7 @@ function ProjectDetails({ project, onBack }) {
             </div>
             <span className="status-badge">{project.status || 'Published'}</span>
           </section>
-          <section className="detail-grid">
+          <section className="detail-grid detail-grid-history">
             <div className="detail-panel">
               <span className="mini-label">Repository metadata</span>
               <dl className="detail-list">
@@ -100,9 +101,9 @@ function ProjectDetails({ project, onBack }) {
                 <div><dt>Updated</dt><dd>{new Date(project.updated).toLocaleDateString()}</dd></div>
               </dl>
             </div>
-            <div className="detail-panel detail-placeholder">
-              <span className="mini-label">Project documentation</span>
-              <p>Documentation, roadmap, history, and contribution links are available from the connected repository.</p>
+            <div className="detail-panel history-panel">
+              <span className="mini-label">Commit history</span>
+              <CommitGraph key={project.id} projectId={project.id} branch={project.version} theme={theme} />
             </div>
           </section>
         </>
@@ -114,6 +115,23 @@ function ProjectDetails({ project, onBack }) {
         </section>
       )}
     </main>
+  )
+}
+
+function ProjectGate({ checking, onSignIn }) {
+  return (
+    <section id="project-discovery" className="section-block">
+      <div className="empty-state-card project-gate">
+        {checking ? <p>Checking account…</p> : (
+          <>
+            <span className="section-kicker">MEMBERS ONLY</span>
+            <h2>Sign in to view projects</h2>
+            <p>Student projects and their commit history are available to signed-in users.</p>
+            <button type="button" className="primary-button" onClick={onSignIn}><GoogleIcon />Sign in with Google</button>
+          </>
+        )}
+      </div>
+    </section>
   )
 }
 
@@ -200,14 +218,27 @@ function App() {
   useEffect(() => {
     if (window.location.hash || window.location.search) window.history.replaceState(null, '', window.location.pathname)
     refreshUser()
-    requestJson('/api/projects').then((result) => setApprovedProjects(Array.isArray(result.projects) ? result.projects : [])).catch(() => setApprovedProjects([]))
   }, [])
+
+  // Projects are only available to signed-in users, and are dropped on sign-out.
+  useEffect(() => {
+    if (!user?.id) return undefined
+    let cancelled = false
+    requestJson('/api/projects')
+      .then((result) => { if (!cancelled) setApprovedProjects(Array.isArray(result.projects) ? result.projects : []) })
+      .catch(() => { if (!cancelled) setApprovedProjects([]) })
+    return () => {
+      cancelled = true
+      setApprovedProjects([])
+    }
+  }, [user?.id])
 
   const signIn = () => window.location.assign('/auth/google')
   const connectGithub = () => window.location.assign('/auth/github/connect')
   const signOut = async () => {
     await requestJson('/auth/logout', { method: 'POST' })
     setUser(null)
+    setSelectedProjectId('')
     setSignOutOpen(false)
   }
   const requestSignOut = () => setSignOutOpen(true)
@@ -267,8 +298,8 @@ function App() {
       {theme === 'cyber' ? <CyberBackground /> : <NeoBackground />}
       <SideDecor />
       <Header theme={theme} onThemeChange={setTheme} user={user} authError={authError} onSignIn={signIn} onConnectGithub={connectGithub} onSignOut={requestSignOut} onContribute={() => setContributionOpen(true)} onProfile={() => setProfileOpen(true)} />
-      {selectedProjectId && selectedProjectId !== 'project-discovery' ? (
-        <ProjectDetails project={selectedProject} onBack={closeProject} />
+      {user && selectedProjectId && selectedProjectId !== 'project-discovery' ? (
+        <ProjectDetails project={selectedProject} theme={theme} onBack={closeProject} />
       ) : (
         <main id="home">
           <section className="hero-section">
@@ -282,18 +313,20 @@ function App() {
             <div className="hero-panel" aria-label="Hyena network overview">
               <div className="panel-header"><span className="status-pill live">LIVE</span><span className="panel-label"><WifiIcon />HYENA NETWORK</span></div>
               <div className="hyena-emblem" aria-label="Hyena emblem"><EmblemHud /><span className="emblem-ring" /><span className="emblem-ring ring-inner" /><img className="emblem-symbol" src={hyenaImage} alt="" /><span className="emblem-scan" /></div>
-              <div className="panel-stats">{stats.length ? stats.map((stat) => <div key={stat.label} className="stat-box"><strong>{stat.value}</strong><span>{stat.label}</span></div>) : <div className="empty-state-box"><LayersIcon /><p><strong>{approvedProjects.length}</strong> community projects published</p></div>}</div>
+              <div className="panel-stats">{stats.length ? stats.map((stat) => <div key={stat.label} className="stat-box"><strong>{stat.value}</strong><span>{stat.label}</span></div>) : <div className="empty-state-box"><LayersIcon />{user ? <p><strong>{approvedProjects.length}</strong> community projects published</p> : <p>Sign in to explore community projects</p>}</div>}</div>
             </div>
           </section>
 
-          <section className="section-block showcase-block"><div className="section-header split"><div><span className="section-kicker">PROJECT SHOWCASE</span><h2>Cybersecurity tools built for the next student generation.</h2></div><a href="#project-discovery" onClick={(event) => scrollToSection(event, 'project-discovery')} className="text-link">Browse all projects</a></div>{highlights.length ? <div className="project-grid">{highlights.map((project) => <article key={project.id || project.name} className="project-card"><div className="card-top"><div className="project-icon"><span /></div><span className="status-badge">{project.status || 'Published'}</span></div><div className="project-meta"><h3>{project.name}</h3><p>{project.description}</p></div><div className="card-tags"><span>{project.category}</span><span>{project.version}</span></div><div className="card-details"><span>{project.maintainer}</span><span>{project.updated}</span></div><button type="button" className="card-button" onClick={() => openProject(project)}>View project →</button></article>)}</div> : <div className="empty-state-card">Community projects appear here after review and approval.</div>}</section>
+          {user ? <>
+            <section className="section-block showcase-block"><div className="section-header split"><div><span className="section-kicker">PROJECT SHOWCASE</span><h2>Cybersecurity tools built for the next student generation.</h2></div><a href="#project-discovery" onClick={(event) => scrollToSection(event, 'project-discovery')} className="text-link">Browse all projects</a></div>{highlights.length ? <div className="project-grid">{highlights.map((project) => <article key={project.id || project.name} className="project-card"><div className="card-top"><div className="project-icon"><span /></div><span className="status-badge">{project.status || 'Published'}</span></div><div className="project-meta"><h3>{project.name}</h3><p>{project.description}</p></div><div className="card-tags"><span>{project.category}</span><span>{project.version}</span></div><div className="card-details"><span>{project.maintainer}</span><span>{project.updated}</span></div><button type="button" className="card-button" onClick={() => openProject(project)}>View project →</button></article>)}</div> : <div className="empty-state-card">Community projects appear here after review and approval.</div>}</section>
 
-          <section id="project-discovery" className="section-block discovery-panel"><div className="section-header split"><div><span className="section-kicker">EXPLORE PROJECTS</span><h2>Project discovery for student-driven research and operations.</h2></div><div className="result-pill">{allFilteredProjects.length} projects</div></div><div className="project-toolbar"><label className="search-field" htmlFor="project-search"><span className="sr-only">Search projects</span><input id="project-search" type="search" value={searchQuery} onChange={(event) => { setSearchQuery(event.target.value); setProjectPage(1) }} placeholder="Search projects, categories, or teams" /></label><label className="sort-field" htmlFor="project-sort"><span>Sort</span><select id="project-sort" value={sortBy} onChange={(event) => { setSortBy(event.target.value); setProjectPage(1) }}>
-        <option value="recent">Most recent</option>
-        <option value="name">Alphabetical</option>
-        <option value="contributors">Contributors</option>
-      </select></label></div><div className="filter-list showcase-filters">{categories.map((category) => <button key={category} type="button" className={`filter-chip ${selectedCategory === category ? 'is-active' : ''}`} onClick={() => { setSelectedCategory(category); setProjectPage(1) }}>{category}</button>)}</div>{filteredProjects.length ? <div className="catalog-grid">{filteredProjects.map((project, index) => <article key={project.id || project.name} className={`catalog-card accent-${project.accent || (index % 2 ? 'cyan' : 'violet')}`}><div className="catalog-header"><div className="project-icon small"><span /></div><span className="status-badge">{project.status || 'Published'}</span></div><div className="catalog-main"><div className="catalog-row"><span className="mini-label">{project.category}</span><span className="version-pill">{project.version}</span></div><h3>{project.name}</h3><p>{project.description}</p></div><div className="catalog-meta"><span>{project.maintainer}</span><span>{project.contributors || 0} contributors</span></div><div className="catalog-footer"><span>{new Date(project.updated).toLocaleDateString()}</span><button type="button" className="card-button" onClick={() => openProject(project)}>View project</button></div></article>)}</div> : <div className="empty-state-card">No projects have been published yet. Share a public GitHub project for review.</div>}</section>
-          {projectPageCount > 1 && <nav className="project-pagination" aria-label="Project pages"><button type="button" className="secondary-button" disabled={projectPage === 1} onClick={() => setProjectPage((page) => page - 1)}>Previous</button><span>Page {projectPage} of {projectPageCount}</span><button type="button" className="secondary-button" disabled={projectPage === projectPageCount} onClick={() => setProjectPage((page) => page + 1)}>Next</button></nav>}
+            <section id="project-discovery" className="section-block discovery-panel"><div className="section-header split"><div><span className="section-kicker">EXPLORE PROJECTS</span><h2>Project discovery for student-driven research and operations.</h2></div><div className="result-pill">{allFilteredProjects.length} projects</div></div><div className="project-toolbar"><label className="search-field" htmlFor="project-search"><span className="sr-only">Search projects</span><input id="project-search" type="search" value={searchQuery} onChange={(event) => { setSearchQuery(event.target.value); setProjectPage(1) }} placeholder="Search projects, categories, or teams" /></label><label className="sort-field" htmlFor="project-sort"><span>Sort</span><select id="project-sort" value={sortBy} onChange={(event) => { setSortBy(event.target.value); setProjectPage(1) }}>
+          <option value="recent">Most recent</option>
+          <option value="name">Alphabetical</option>
+          <option value="contributors">Contributors</option>
+        </select></label></div><div className="filter-list showcase-filters">{categories.map((category) => <button key={category} type="button" className={`filter-chip ${selectedCategory === category ? 'is-active' : ''}`} onClick={() => { setSelectedCategory(category); setProjectPage(1) }}>{category}</button>)}</div>{filteredProjects.length ? <div className="catalog-grid">{filteredProjects.map((project, index) => <article key={project.id || project.name} className={`catalog-card accent-${project.accent || (index % 2 ? 'cyan' : 'violet')}`}><div className="catalog-header"><div className="project-icon small"><span /></div><span className="status-badge">{project.status || 'Published'}</span></div><div className="catalog-main"><div className="catalog-row"><span className="mini-label">{project.category}</span><span className="version-pill">{project.version}</span></div><h3>{project.name}</h3><p>{project.description}</p></div><div className="catalog-meta"><span>{project.maintainer}</span><span>{project.contributors || 0} contributors</span></div><div className="catalog-footer"><span>{new Date(project.updated).toLocaleDateString()}</span><button type="button" className="card-button" onClick={() => openProject(project)}>View project</button></div></article>)}</div> : <div className="empty-state-card">No projects have been published yet. Share a public GitHub project for review.</div>}</section>
+            {projectPageCount > 1 && <nav className="project-pagination" aria-label="Project pages"><button type="button" className="secondary-button" disabled={projectPage === 1} onClick={() => setProjectPage((page) => page - 1)}>Previous</button><span>Page {projectPage} of {projectPageCount}</span><button type="button" className="secondary-button" disabled={projectPage === projectPageCount} onClick={() => setProjectPage((page) => page + 1)}>Next</button></nav>}
+          </> : <ProjectGate checking={userLoading} onSignIn={signIn} />}
         </main>
       )}
       <footer className="site-footer"><a href="/admin">Staff sign in</a><span>Anonymous Hyena</span></footer>

@@ -895,6 +895,24 @@ button:disabled:hover {
 .detail-list dt { font-family: var(--font-mono); }
 .detail-empty { flex-direction: column; }
 
+.detail-panel.history-panel {
+  --fill: #0a0918;
+  --graph-lane-1: #22e6ff;
+  --graph-lane-2: #e64cff;
+  --graph-lane-3: #2dfa9a;
+  --graph-lane-4: #ffcf5c;
+  --graph-lane-5: #9b5cff;
+  --graph-lane-6: #ff5c7a;
+  --graph-ink: var(--text);
+  --graph-muted: var(--muted);
+  --graph-surface: #15132e;
+  --graph-line: var(--line);
+  --graph-grid: rgba(155, 92, 255, 0.18);
+  --graph-stage: #07070f;
+  --graph-glow: 10;
+  background: none;
+}
+
 /* ---------- Footer ---------- */
 
 .site-footer { font-family: var(--font-mono); }
