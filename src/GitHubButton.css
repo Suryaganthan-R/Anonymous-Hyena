@@ -1,0 +1,91 @@
+/*
+ * From Uiverse.io by aguerquin - https://uiverse.io/aguerquin/pretty-bat-39
+ * MIT License, Copyright (c) aguerquin (Alexis Guerquin)
+ */
+
+/*
+ * The element is drawn at its original 251x53 size and scaled down to fit the
+ * navbar. The slot reserves the scaled size in the layout.
+ */
+.github-cube-slot {
+  --cube-scale: 0.85;
+  position: relative;
+  flex: 0 0 auto;
+  width: calc(251px * var(--cube-scale));
+  height: calc(53px * var(--cube-scale));
+}
+
+.github-cube {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  display: flex;
+  width: 251px;
+  height: 53px;
+  margin: 0;
+  padding: 0;
+  border: 3px solid #fff;
+  background: transparent;
+  cursor: pointer;
+  transform: translate(-50%, -50%) scale(var(--cube-scale));
+}
+
+.github-cube-icon {
+  display: grid;
+  place-items: center;
+  width: 45px;
+  height: 47px;
+  background: #fff;
+}
+
+.github-cube-icon svg {
+  width: 25px;
+  height: 25px;
+  fill: #222229;
+}
+
+.github-cube-body {
+  position: relative;
+  display: block;
+  width: 200px;
+  height: 20px;
+  transition: all 0.4s;
+  transform-style: preserve-3d;
+}
+
+.github-cube:hover,
+.github-cube:focus-visible {
+  border-color: #ff98a2;
+}
+
+.github-cube:hover .github-cube-body,
+.github-cube:focus-visible .github-cube-body {
+  transform: rotateX(90deg);
+}
+
+.github-cube-side {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  width: 200px;
+  height: 47px;
+  color: #fff;
+  font-size: 12.8px;
+  font-weight: bold;
+  letter-spacing: 0.5px;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.github-cube-front {
+  background: #222229;
+  transform: translate3d(0, 0, 1em);
+}
+
+.github-cube-top {
+  background: #ff98a2;
+  transform: rotateX(-90deg) translate3d(0, 13.5px, 2em);
+}

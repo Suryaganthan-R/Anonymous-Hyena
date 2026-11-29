@@ -301,17 +301,6 @@ button:disabled:hover {
   color: var(--cyan);
 }
 
-.github-button { border-color: rgba(34, 230, 255, 0.7); }
-
-.github-button.is-connected::after {
-  content: '';
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: var(--green);
-  box-shadow: 0 0 8px var(--green);
-}
-
 .notification-button { width: 46px; height: 44px; }
 
 .account-menu > summary::after {

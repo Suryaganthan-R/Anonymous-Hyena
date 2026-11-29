@@ -708,6 +708,16 @@ button.text-link:hover { background: var(--yellow); }
 .side-decor,
 .title-caret { display: none; }
 
+/* The Google logo is part of the sign-in label, so this theme shows it too. */
+.icon.google-icon {
+  display: block;
+  width: 1.25em;
+  height: 1.25em;
+}
+
+/* The white border needs an ink edge to stand out on the light header. */
+.github-cube { box-shadow: 0 0 0 2px var(--ink), 5px 5px 0 2px var(--ink); }
+
 /* The base stylesheet styles every span in the heading as the tagline. */
 .hero-content h1 span.title-main,
 .hero-content h1 span.title-accent {
