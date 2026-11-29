@@ -1,0 +1,111 @@
+/*
+ * From Uiverse.io by Yaya12085 - https://uiverse.io/Yaya12085/grumpy-fox-39
+ * MIT License, Copyright (c) Yaya12085 (Yaya Mohamed)
+ */
+
+/* The card keeps its own colours and font in both themes. */
+.signout-card {
+  width: calc(100% - 32px);
+  max-width: 290px;
+  padding: 0;
+  overflow: auto;
+  border: 0;
+  border-radius: 0.5rem;
+  background: #fff;
+  box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04);
+  color: #111827;
+  font-family: ui-sans-serif, system-ui, sans-serif;
+  line-height: 1.5;
+  text-align: left;
+}
+
+.signout-card::backdrop {
+  background: rgba(17, 24, 39, 0.65);
+}
+
+.signout-body {
+  padding: 1.25rem 1rem 1rem;
+}
+
+.signout-image {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  width: 3rem;
+  height: 3rem;
+  margin: 0 auto;
+  border-radius: 9999px;
+  background: #fee2e2;
+}
+
+.signout-image svg {
+  width: 1.5rem;
+  height: 1.5rem;
+  color: #dc2626;
+}
+
+.signout-content {
+  margin-top: 0.75rem;
+  text-align: center;
+}
+
+.signout-title {
+  color: #111827;
+  font-size: 1rem;
+  font-weight: 600;
+  line-height: 1.5rem;
+}
+
+.signout-message {
+  margin: 0.5rem 0 0;
+  color: #6b7280;
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+}
+
+.signout-error {
+  color: #dc2626;
+}
+
+.signout-actions {
+  margin: 0.75rem 1rem;
+  background: #f9fafb;
+}
+
+.signout-actions button {
+  display: inline-flex;
+  justify-content: center;
+  width: 100%;
+  padding: 0.5rem 1rem;
+  border: 1px solid transparent;
+  border-radius: 0.375rem;
+  box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
+  font-family: inherit;
+  font-size: 1rem;
+  font-weight: 500;
+  line-height: 1.5rem;
+  cursor: pointer;
+}
+
+.signout-actions .signout-confirm {
+  background: #dc2626;
+  color: #fff;
+}
+
+.signout-actions .signout-cancel {
+  margin-top: 0.75rem;
+  border-color: #d1d5db;
+  background: #fff;
+  color: #374151;
+}
+
+.signout-actions button:disabled {
+  cursor: not-allowed;
+  opacity: 0.7;
+}
+
+/* The themes' focus colours are too faint on the white card. */
+.signout-actions button:focus-visible {
+  outline: 2px solid #111827;
+  outline-offset: 2px;
+}
