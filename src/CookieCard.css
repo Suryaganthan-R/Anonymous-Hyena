@@ -1,0 +1,120 @@
+/*
+ * From Uiverse.io by ilkhoeri - https://uiverse.io/ilkhoeri/thin-bobcat-83
+ * MIT License, Copyright (c) ilkhoeri (ilkhoeri)
+ */
+
+/*
+ * The card keeps its own colours and font in both themes. It sits above the page
+ * and header, and below modal dialogs.
+ */
+.cookie-card {
+  position: fixed;
+  bottom: 16px;
+  left: 16px;
+  z-index: 50;
+  width: 80%;
+  max-width: 300px;
+  border-radius: 16px;
+  background: #fff;
+  box-shadow: rgba(60, 64, 67, 0.3) 0 1px 2px 0, rgba(60, 64, 67, 0.15) 0 2px 6px 2px;
+  color: #000;
+  font-family: ui-sans-serif, system-ui, sans-serif;
+  line-height: 1.5;
+  text-align: left;
+}
+
+.cookie-card-body {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  padding: 36px 24px 24px;
+}
+
+.cookie-card-icon {
+  position: relative;
+  display: block;
+  margin: -64px auto 32px;
+}
+
+.cookie-card-icon svg {
+  display: block;
+}
+
+.cookie-card .cookie-card-title {
+  margin: 0 auto 8px 0;
+  color: #3f3f46;
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 20px;
+  letter-spacing: normal;
+  text-transform: none;
+}
+
+.cookie-card-text {
+  width: 100%;
+  margin: 0 0 16px;
+  font-size: 14px;
+  line-height: 20px;
+  text-align: justify;
+}
+
+/* Scrolls on short screens so the buttons stay reachable. */
+.cookie-card-details {
+  width: 100%;
+  max-height: 30vh;
+  overflow-y: auto;
+  margin: 0 0 16px;
+  padding-left: 18px;
+  font-size: 13px;
+  line-height: 18px;
+}
+
+.cookie-card-more,
+.cookie-card-accept {
+  border: 0;
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 20px;
+  cursor: pointer;
+  transition: color 0.15s cubic-bezier(0.4, 0, 0.2, 1), background-color 0.15s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.cookie-card-more {
+  margin: 0 auto 8px 0;
+  padding: 0;
+  background: transparent;
+  color: #52525b;
+  text-underline-offset: 2px;
+}
+
+.cookie-card-more:hover {
+  color: #634647;
+  text-decoration: underline;
+}
+
+.cookie-card-accept {
+  position: absolute;
+  right: 24px;
+  bottom: 24px;
+  width: max-content;
+  padding: 8px 32px;
+  border-radius: 8px;
+  background: #ddad81;
+  color: #634647;
+  word-break: keep-all;
+}
+
+.cookie-card-accept:hover {
+  background: #634647;
+  color: #ddad81;
+}
+
+/* The themes' focus colours are too faint on the white card. */
+.cookie-card button:focus-visible {
+  outline: 2px solid #634647;
+  outline-offset: 2px;
+}

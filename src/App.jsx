@@ -11,6 +11,7 @@ import './Workflow.css'
 import { navItems, stats, projectCategories, projectCatalog } from './data/siteData'
 import AdminPortal from './AdminPortal'
 import ContributionDialog from './ContributionDialog'
+import CookieCard from './CookieCard'
 import ProfileDialog from './ProfileDialog'
 import CyberBackground from './CyberBackground'
 import NeoBackground from './NeoBackground'
@@ -248,6 +249,7 @@ function App() {
         onSignOut={signOut}
         onUserUpdated={setUser}
       />
+      <CookieCard />
     </>
   }
 
@@ -290,6 +292,7 @@ function App() {
       <footer className="site-footer"><a href="/admin">Staff sign in</a><span>Anonymous Hyena</span></footer>
       {contributionOpen && <ContributionDialog user={user} onClose={() => setContributionOpen(false)} onSignIn={signIn} onConnectGithub={connectGithub} />}
       {profileOpen && user && <ProfileDialog user={user} onClose={() => setProfileOpen(false)} onSaved={setUser} />}
+      <CookieCard />
     </div>
   )
 }
