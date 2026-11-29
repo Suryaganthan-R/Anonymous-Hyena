@@ -1,8 +1,9 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import ProfileDialog from './ProfileDialog'
 import { BrandMark } from './CyberArt'
 import ThemeSwitch from './ThemeSwitch'
 import { requestJson } from './api'
+import { filterByStatus, paginate, searchSubmissions } from './submissionList'
 
 const staffRoles = new Set(['manager', 'admin', 'superadmin'])
 const adminRoles = new Set(['admin', 'superadmin'])
@@ -19,8 +20,7 @@ function TimedNotice({ message }) {
   return visible ? <div className="admin-notice" role="status">{message}</div> : null
 }
 
-function AdminSubmission({ submission, onReview, onToggleHidden, onToggleFeatured, isAdmin, onDelete, onSync }) {
-  const [note, setNote] = useState(submission.reviewNote || '')
+function AdminSubmission({ submission, note, onNoteChange, onReview, onToggleHidden, onToggleFeatured, isAdmin, onDelete, onSync }) {
   const [saving, setSaving] = useState(false)
 
   const review = async (status) => {
@@ -41,11 +41,11 @@ function AdminSubmission({ submission, onReview, onToggleHidden, onToggleFeature
         </div>
         <p>{submission.description || 'No additional summary provided.'}</p>
         <div className="admin-project-meta"><span>Submitted by {submission.submitterName}</span><span>GitHub: {submission.submitterGithub || submission.repoOwner}</span><span>{new Date(submission.createdAt).toLocaleDateString()}</span></div>
-        <a className="text-link" href={submission.repoUrl} target="_blank" rel="noreferrer">Open repository ↗</a>
+        <a className="secondary-button admin-repo-link" href={submission.repoUrl} target="_blank" rel="noreferrer">Open repository ↗</a>
       </div>
       {submission.status === 'pending' ? (
         <div className="review-controls">
-          <label className="form-field">Review note<textarea rows={2} maxLength={500} value={note} onChange={(event) => setNote(event.target.value)} placeholder="Optional note for the submitter" /></label>
+          <label className="form-field">Review note<textarea rows={2} maxLength={500} value={note} onChange={(event) => onNoteChange(event.target.value)} placeholder="Optional note for the submitter" /></label>
           <div className="dialog-actions"><button type="button" className="secondary-button" disabled={saving} onClick={() => review('rejected')}>Reject</button><button type="button" className="primary-button" disabled={saving} onClick={() => review('approved')}>{saving ? 'Saving…' : 'Approve'}</button></div>
         </div>
       ) : submission.status === 'approved' ? (
@@ -67,6 +67,11 @@ function AdminSubmission({ submission, onReview, onToggleHidden, onToggleFeature
 function AdminPortal({ theme, onThemeChange, user, loading, onSignIn, onSignOut, onUserUpdated }) {
   const [tab, setTab] = useState('submissions')
   const [filter, setFilter] = useState('pending')
+  const [search, setSearch] = useState('')
+  const [page, setPage] = useState(1)
+  // Kept here so a typed note survives its card leaving the page or search results.
+  const [noteDrafts, setNoteDrafts] = useState({})
+  const toolbarRef = useRef(null)
   const [submissions, setSubmissions] = useState([])
   const [users, setUsers] = useState([])
   const [invites, setInvites] = useState([])
@@ -230,7 +235,13 @@ function AdminPortal({ theme, onThemeChange, user, loading, onSignIn, onSignOut,
     }
   }
 
-  const visibleSubmissions = submissions.filter((submission) => filter === 'all' || submission.status === filter)
+  const matchingSubmissions = searchSubmissions(submissions, search)
+  const pagination = paginate(filterByStatus(matchingSubmissions, filter), page)
+
+  const goToPage = (nextPage) => {
+    setPage(nextPage)
+    toolbarRef.current?.scrollIntoView({ block: 'start' })
+  }
 
   return (
     <div className="admin-shell">
@@ -241,7 +252,7 @@ function AdminPortal({ theme, onThemeChange, user, loading, onSignIn, onSignOut,
         </a>
         <div className="admin-top-actions">
           <ThemeSwitch theme={theme} onChange={onThemeChange} />
-          <a className="text-link" href="/">Public site</a>
+          <a className="ghost-button" href="/">Public site</a>
           {user && <button type="button" className="ghost-button" onClick={() => setProfileOpen(true)}>Profile</button>}
           {user && <button type="button" className="ghost-button" onClick={onSignOut}>Sign out</button>}
         </div>
@@ -273,10 +284,14 @@ function AdminPortal({ theme, onThemeChange, user, loading, onSignIn, onSignOut,
           {tab === 'submissions' ? (
             <section className="admin-section">
               <div className="admin-section-heading"><div><span className="mini-label">MODERATION</span><h2>Project submissions</h2></div><span className="result-pill">{submissions.filter((item) => item.status === 'pending').length} pending</span></div>
-              <div className="admin-filters" aria-label="Filter submissions">
-                {reviewFilters.map((value) => <button key={value} type="button" className={filter === value ? 'is-active' : ''} onClick={() => setFilter(value)}>{value}</button>)}
+              <div className="admin-toolbar" ref={toolbarRef}>
+                <div className="admin-filters" role="group" aria-label="Filter submissions">
+                  {reviewFilters.map((value) => <button key={value} type="button" className={filter === value ? 'is-active' : ''} aria-pressed={filter === value} onClick={() => { setFilter(value); setPage(1) }}>{value}<span className="admin-filter-count">{filterByStatus(matchingSubmissions, value).length}</span></button>)}
+                </div>
+                <label className="search-field admin-search"><span className="sr-only">Search submissions</span><input type="search" value={search} onChange={(event) => { setSearch(event.target.value); setPage(1) }} placeholder="Search project, submitter, or category" /></label>
               </div>
-              <div className="admin-list">{visibleSubmissions.length ? visibleSubmissions.map((submission) => <AdminSubmission key={submission.id} submission={submission} onReview={reviewSubmission} onToggleHidden={toggleHidden} onToggleFeatured={toggleFeatured} isAdmin={adminRoles.has(user.role)} onDelete={deleteSubmission} onSync={syncSubmission} />) : <div className="empty-state-card">No {filter === 'all' ? '' : `${filter} `}submissions.</div>}</div>
+              <div className="admin-list">{pagination.items.length ? pagination.items.map((submission) => <AdminSubmission key={submission.id} submission={submission} note={noteDrafts[submission.id] ?? (submission.reviewNote || '')} onNoteChange={(value) => setNoteDrafts((current) => ({ ...current, [submission.id]: value }))} onReview={reviewSubmission} onToggleHidden={toggleHidden} onToggleFeatured={toggleFeatured} isAdmin={adminRoles.has(user.role)} onDelete={deleteSubmission} onSync={syncSubmission} />) : <div className="empty-state-card">No {filter === 'all' ? '' : `${filter} `}submissions{search.trim() ? ` match “${search.trim()}”` : ''}.</div>}</div>
+              {pagination.pageCount > 1 && <nav className="project-pagination admin-pagination" aria-label="Submission pages"><button type="button" className="secondary-button" disabled={pagination.page === 1} onClick={() => goToPage(pagination.page - 1)}>Previous</button><span aria-live="polite">Page {pagination.page} of {pagination.pageCount} · {pagination.first}–{pagination.last} of {filterByStatus(matchingSubmissions, filter).length}</span><button type="button" className="secondary-button" disabled={pagination.page === pagination.pageCount} onClick={() => goToPage(pagination.page + 1)}>Next</button></nav>}
             </section>
           ) : (
             <section className="admin-section">
