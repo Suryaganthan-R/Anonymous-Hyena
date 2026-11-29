@@ -156,6 +156,7 @@ a.card-button { text-align: center; text-decoration: none; }
 
 .page-heading h1 { margin: 0; font-size: clamp(1.7rem, 4vw, 2.6rem); }
 
+.my-projects-toolbar .admin-search { flex: 1 1 100%; }
 .my-project-list { display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; }
 .my-project { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
 .my-project-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 14px; }

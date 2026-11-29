@@ -19,6 +19,12 @@ export const searchSubmissions = (submissions, query) => searchBy(submissions, q
 /** Users matching every word of the query by name, email, GitHub login or role. */
 export const searchUsers = (users, query) => searchBy(users, query, (user) => [user.name, user.email, user.github?.login, user.role])
 
+/** A member's own projects matching every word by name, text, category, state or skill. */
+export const searchOwnProjects = (projects, query) => searchBy(projects, query, (project) => [
+  project.name, project.description, project.category, project.hidden ? 'hidden' : project.status,
+  project.repoUrl, project.reviewNote, project.helpDetails, ...(project.helpSkills || []),
+])
+
 export const filterByStatus = (submissions, status) => status === 'all'
   ? submissions
   : submissions.filter((submission) => submission.status === status)
