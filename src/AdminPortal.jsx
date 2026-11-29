@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import ProfileDialog from './ProfileDialog'
+import { HyenaMark } from './CyberArt'
 import { requestJson } from './api'
 
 const staffRoles = new Set(['manager', 'admin', 'superadmin'])
@@ -234,7 +235,7 @@ function AdminPortal({ user, loading, onSignIn, onSignOut, onUserUpdated }) {
     <div className="admin-shell">
       <header className="admin-topbar">
         <a className="brand-wrap admin-brand" href="/" aria-label="Anonymous Hyena home">
-          <div className="brand-mark" aria-hidden="true"><span className="mark-core" /></div>
+          <div className="brand-mark" aria-hidden="true"><HyenaMark /></div>
           <div className="brand-copy"><span className="brand-name">ANONYMOUS HYENA</span><span className="brand-tag">Staff workspace</span></div>
         </a>
         <div className="admin-top-actions">
