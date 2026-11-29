@@ -3,7 +3,7 @@ import ProfileDialog from './ProfileDialog'
 import { BrandMark } from './CyberArt'
 import ThemeSwitch from './ThemeSwitch'
 import { requestJson } from './api'
-import { filterByStatus, paginate, searchSubmissions } from './submissionList'
+import { filterByStatus, paginate, searchSubmissions, searchUsers, USERS_PER_PAGE } from './submissionList'
 
 const staffRoles = new Set(['manager', 'admin', 'superadmin'])
 const adminRoles = new Set(['admin', 'superadmin'])
@@ -72,6 +72,9 @@ function AdminPortal({ theme, onThemeChange, user, loading, onSignIn, onSignOut,
   // Kept here so a typed note survives its card leaving the page or search results.
   const [noteDrafts, setNoteDrafts] = useState({})
   const toolbarRef = useRef(null)
+  const [userSearch, setUserSearch] = useState('')
+  const [userPage, setUserPage] = useState(1)
+  const userToolbarRef = useRef(null)
   const [submissions, setSubmissions] = useState([])
   const [users, setUsers] = useState([])
   const [invites, setInvites] = useState([])
@@ -243,6 +246,14 @@ function AdminPortal({ theme, onThemeChange, user, loading, onSignIn, onSignOut,
     toolbarRef.current?.scrollIntoView({ block: 'start' })
   }
 
+  const matchingUsers = searchUsers(users, userSearch)
+  const userPagination = paginate(matchingUsers, userPage, USERS_PER_PAGE)
+
+  const goToUserPage = (nextPage) => {
+    setUserPage(nextPage)
+    userToolbarRef.current?.scrollIntoView({ block: 'start' })
+  }
+
   return (
     <div className="admin-shell">
       <header className="admin-topbar">
@@ -303,8 +314,12 @@ function AdminPortal({ theme, onThemeChange, user, loading, onSignIn, onSignOut,
                   <div className="directory-row-actions"><span className="review-status status-pending">{invite.role}</span><button type="button" className="danger-button" onClick={() => cancelInvite(invite)}>Delete invite</button></div>
                 </article>)}
               </div>}
+              <div className="admin-toolbar directory-toolbar" ref={userToolbarRef}>
+                <label className="search-field admin-search"><span className="sr-only">Search users</span><input type="search" value={userSearch} onChange={(event) => { setUserSearch(event.target.value); setUserPage(1) }} placeholder="Search name, email, GitHub, or role" /></label>
+              </div>
+              {userSearch.trim() && !matchingUsers.length && <div className="empty-state-card directory-empty">No users match “{userSearch.trim()}”.</div>}
               <div className="admin-user-list">
-                {users.map((listedUser) => <article className="admin-user-row" key={listedUser.id}>
+                {userPagination.items.map((listedUser) => <article className="admin-user-row" key={listedUser.id}>
                   <div className="admin-user-identity"><strong>{listedUser.name}</strong><span>{listedUser.email}</span>{listedUser.github && <span>GitHub · {listedUser.github.login}</span>}</div>
                   <div className="directory-row-actions">
                     <label className="form-field role-field">Role<select value={listedUser.role} disabled={listedUser.role === 'superadmin' || listedUser.id === user.id} onChange={(event) => changeRole(listedUser.id, event.target.value)}><option value="user">User</option><option value="manager">Manager</option><option value="admin">Admin</option>{listedUser.role === 'superadmin' && <option value="superadmin">Superadmin</option>}</select></label>
@@ -312,6 +327,7 @@ function AdminPortal({ theme, onThemeChange, user, loading, onSignIn, onSignOut,
                   </div>
                 </article>)}
               </div>
+              {userPagination.pageCount > 1 && <nav className="project-pagination admin-pagination" aria-label="User pages"><button type="button" className="secondary-button" disabled={userPagination.page === 1} onClick={() => goToUserPage(userPagination.page - 1)}>Previous</button><span aria-live="polite">Page {userPagination.page} of {userPagination.pageCount} · {userPagination.first}–{userPagination.last} of {matchingUsers.length}</span><button type="button" className="secondary-button" disabled={userPagination.page === userPagination.pageCount} onClick={() => goToUserPage(userPagination.page + 1)}>Next</button></nav>}
             </section>
           )}
         </main>
