@@ -192,6 +192,7 @@
 
 .detail-page { padding: 44px 12px 12px; }
 .back-link { display: inline-flex; margin-bottom: 24px; }
+.repo-link { display: inline-flex; margin-top: 4px; }
 
 .detail-hero {
   display: flex;

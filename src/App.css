@@ -141,20 +141,6 @@
   opacity: 1;
 }
 
-.repo-link {
-  display: inline-flex;
-  margin-top: 4px;
-  color: #a5f3fc;
-  opacity: 1;
-  letter-spacing: 0.09rem;
-  text-shadow: 0 0 8px rgba(103, 232, 249, 0.28);
-}
-
-.repo-link:hover {
-  color: #cffafe;
-  text-shadow: 0 0 10px rgba(103, 232, 249, 0.42);
-}
-
 .nav-actions,
 .hero-actions {
   display: flex;
