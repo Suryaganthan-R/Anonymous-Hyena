@@ -79,7 +79,7 @@ function NotificationCenter({ userId }) {
 function ProjectDetails({ project, theme, onBack }) {
   return (
     <main className="detail-page">
-      <button type="button" className="text-link back-link" onClick={onBack}>← Back to projects</button>
+      <button type="button" className="secondary-button back-link" onClick={onBack}>← Back to projects</button>
       {project ? (
         <>
           <section className="detail-hero">
@@ -87,7 +87,7 @@ function ProjectDetails({ project, theme, onBack }) {
               <span className="section-kicker">{project.category}</span>
               <h1>{project.name}</h1>
               <p>{project.description}</p>
-              {project.repoUrl && <a className="text-link repo-link" href={project.repoUrl} target="_blank" rel="noreferrer">View GitHub repository ↗</a>}
+              {project.repoUrl && <a className="primary-button repo-link" href={project.repoUrl} target="_blank" rel="noreferrer">View GitHub repository ↗</a>}
             </div>
             <span className="status-badge">{project.status || 'Published'}</span>
           </section>

@@ -890,6 +890,17 @@ button:disabled:hover {
 
 /* ---------- Project detail ---------- */
 
+.back-link,
+.repo-link {
+  font-family: var(--font-mono);
+  font-size: 0.8rem;
+  letter-spacing: 0.12rem;
+  text-transform: uppercase;
+}
+.back-link {
+  border-color: var(--magenta);
+  box-shadow: 0 0 16px rgba(230, 76, 255, 0.35), inset 0 0 16px rgba(230, 76, 255, 0.16);
+}
 .detail-hero h1 { color: var(--text); font-weight: 800; overflow-wrap: anywhere; }
 .detail-list > div { border-bottom-color: var(--line); }
 .detail-list dt { font-family: var(--font-mono); }

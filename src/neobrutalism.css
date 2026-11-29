@@ -205,9 +205,6 @@ button.text-link {
 
 button.text-link:hover { background: var(--yellow); }
 
-.repo-link,
-.repo-link:hover { color: var(--ink); text-shadow: none; }
-
 .auth-error {
   border: var(--line);
   border-radius: var(--radius);
