@@ -1,12 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import './App.css'
 import './Workflow.css'
+import './neobrutalism.css'
 import { navItems, stats, projectCategories, projectCatalog } from './data/siteData'
 import AdminPortal from './AdminPortal'
 import ContributionDialog from './ContributionDialog'
 import ProfileDialog from './ProfileDialog'
 import { requestJson } from './api'
-import hyenaImage from '../hyena.png'
+import hyenaImage from '../hyena.webp'
 
 const scrollToSection = (event, sectionId) => {
   event.preventDefault()
@@ -175,20 +176,17 @@ function BackgroundNetwork() {
         context.beginPath()
         context.moveTo(nodes[link.first].x, nodes[link.first].y)
         context.lineTo(nodes[link.second].x, nodes[link.second].y)
-        context.strokeStyle = `rgba(103, 232, 249, ${(1 - link.distance / linkDistance) * 0.28})`
-        context.lineWidth = 0.8
+        context.strokeStyle = `rgba(10, 10, 10, ${(1 - link.distance / linkDistance) * 0.45})`
+        context.lineWidth = 1.5
         context.stroke()
       }
 
       for (const node of nodes) {
         context.beginPath()
         context.arc(node.x, node.y, node.radius, 0, Math.PI * 2)
-        context.fillStyle = node.radius > 2 ? 'rgba(103, 232, 249, 0.76)' : 'rgba(125, 211, 252, 0.56)'
-        context.shadowBlur = node.radius > 2 ? 10 : 5
-        context.shadowColor = 'rgba(103, 232, 249, 0.5)'
+        context.fillStyle = node.radius > 2 ? '#2b44e8' : '#0a0a0a'
         context.fill()
       }
-      context.shadowBlur = 0
 
       if (!reducedMotion) animationFrame = window.requestAnimationFrame(draw)
     }
