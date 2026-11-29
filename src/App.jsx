@@ -143,7 +143,7 @@ function Header({ theme, onThemeChange, user, authError, onSignIn, onConnectGith
         <ThemeSwitch theme={theme} onChange={onThemeChange} />
         {user ? (
           <>
-            <GitHubButton connected={Boolean(user.github)} onClick={onConnectGithub} />
+            <GitHubButton connected={Boolean(user.github)} onClick={user.github ? onSignOut : onConnectGithub} />
             <NotificationCenter key={user.id} userId={user.id} />
             <details className="account-menu">
               <summary className="ghost-button">Account</summary>
