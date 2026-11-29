@@ -526,11 +526,26 @@ button.text-link:hover { background: var(--yellow); }
   box-shadow: var(--shadow);
 }
 
-.detail-placeholder { background: var(--lilac-soft); }
+.detail-panel.history-panel {
+  --graph-lane-1: #2b44e8;
+  --graph-lane-2: #e0359f;
+  --graph-lane-3: #139a43;
+  --graph-lane-4: #e8720c;
+  --graph-lane-5: #7b3fe4;
+  --graph-lane-6: #d92d2d;
+  --graph-ink: var(--ink);
+  --graph-muted: var(--muted);
+  --graph-surface: var(--surface);
+  --graph-line: var(--ink);
+  --graph-grid: rgba(10, 10, 10, 0.14);
+  --graph-stage: var(--paper);
+  --graph-outline: var(--ink);
+  background: var(--surface);
+}
+
 .detail-list > div { border-bottom: 2px solid var(--ink); }
 .detail-list dt { color: var(--muted); font-weight: 700; }
 .detail-list dd { color: var(--ink); font-weight: 800; }
-.detail-placeholder p { color: var(--ink); }
 .detail-empty { flex-direction: column; }
 
 /* ---------- Footer ---------- */

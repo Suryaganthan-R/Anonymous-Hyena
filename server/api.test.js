@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { afterEach, beforeEach, test } from 'node:test'
 import { AppDatabase } from './database.js'
 import { handleApiRequest } from './api.js'
+import { clearCommitHistoryCache } from './githubHistory.js'
 
 let database
 const originalGithubOrg = process.env.GITHUB_ORG
@@ -39,6 +40,7 @@ const callApi = async ({ method = 'GET', path, session, body }) => {
 }
 
 beforeEach(() => {
+  clearCommitHistoryCache()
   database = new AppDatabase(':memory:')
   addUser('super-id', 'mistermanuniq@gmail.com', 'Superadmin')
   addUser('admin-id', 'admin@example.com', 'Admin')
@@ -93,7 +95,7 @@ test('manager can review submissions but cannot access the user directory', asyn
   const noNoteNotifications = await callApi({ path: '/api/notifications', session: 'user-session' })
   assert.equal(noNoteNotifications.body.notifications.length, 0)
 
-  const publicProjects = await callApi({ path: '/api/projects' })
+  const publicProjects = await callApi({ path: '/api/projects', session: 'user-session' })
   assert.equal(publicProjects.status, 200)
   assert.equal(publicProjects.body.projects.length, 1)
   assert.equal('submitterEmail' in publicProjects.body.projects[0], false)
@@ -259,18 +261,18 @@ test('staff can hide and restore approved projects, then delete them', async () 
   })
   assert.equal(hidden.status, 200)
   assert.equal(hidden.body.submission.hidden, true)
-  assert.equal((await callApi({ path: '/api/projects' })).body.projects.length, 0)
+  assert.equal((await callApi({ path: '/api/projects', session: 'user-session' })).body.projects.length, 0)
 
   const restored = await callApi({
     method: 'PATCH', path: '/api/admin/submissions/visibility', session: 'manager-session',
     body: { id: 'visible-project', hidden: false },
   })
   assert.equal(restored.body.submission.hidden, false)
-  assert.equal((await callApi({ path: '/api/projects' })).body.projects.length, 1)
+  assert.equal((await callApi({ path: '/api/projects', session: 'user-session' })).body.projects.length, 1)
 
   const deleted = await callApi({ method: 'DELETE', path: '/api/admin/submissions?id=visible-project', session: 'manager-session' })
   assert.equal(deleted.status, 200)
-  assert.equal((await callApi({ path: '/api/projects' })).body.projects.length, 0)
+  assert.equal((await callApi({ path: '/api/projects', session: 'user-session' })).body.projects.length, 0)
 })
 
 test('only staff can synchronize an approved project', async () => {
@@ -362,7 +364,7 @@ test('only admins can add approved projects to or remove them from Showcase', as
   })
   assert.equal(add.status, 200)
   assert.equal(add.body.submission.featured, true)
-  assert.equal((await callApi({ path: '/api/projects' })).body.projects[0].featured, true)
+  assert.equal((await callApi({ path: '/api/projects', session: 'user-session' })).body.projects[0].featured, true)
 
   const remove = await callApi({
     method: 'PATCH', path: '/api/admin/submissions/showcase', session: 'admin-session',
@@ -370,5 +372,85 @@ test('only admins can add approved projects to or remove them from Showcase', as
   })
   assert.equal(remove.status, 200)
   assert.equal(remove.body.submission.featured, false)
-  assert.equal((await callApi({ path: '/api/projects' })).body.projects[0].featured, false)
+  assert.equal((await callApi({ path: '/api/projects', session: 'user-session' })).body.projects[0].featured, false)
+})
+
+const githubCommits = (shas, { next = false } = {}) => ({
+  ok: true,
+  status: 200,
+  headers: new Headers(next ? { link: '<https://api.github.com/next>; rel="next"' } : {}),
+  async json() {
+    return shas.map((sha, index) => ({
+      sha,
+      parents: shas[index + 1] ? [{ sha: shas[index + 1] }] : [],
+      author: { login: 'user' },
+      commit: { message: `Commit ${sha}\n\nLonger body`, committer: { date: '2026-01-01T00:00:00Z' } },
+    }))
+  },
+})
+
+test('signed-out visitors cannot list projects or read their history', async () => {
+  createApprovedProject()
+  let calls = 0
+  globalThis.fetch = async () => { calls += 1; return githubCommits(['a']) }
+
+  const list = await callApi({ path: '/api/projects' })
+  const history = await callApi({ path: '/api/projects/organization-project/commits' })
+  const expired = await callApi({ path: '/api/projects', session: 'unknown-session' })
+  assert.equal(list.status, 401)
+  assert.equal(history.status, 401)
+  assert.equal(expired.status, 401)
+  assert.equal('projects' in list.body, false)
+  assert.equal(calls, 0)
+})
+
+test('signed-in users get cached, paged commit history without the organization token', async () => {
+  createApprovedProject()
+  process.env.GITHUB_ORG_TOKEN = 'organization-token'
+  const requested = []
+  globalThis.fetch = async (url, options) => {
+    requested.push(new URL(url))
+    assert.equal(options.headers.authorization, undefined)
+    return requested.length === 1 ? githubCommits(['c', 'b'], { next: true }) : githubCommits(['a'])
+  }
+
+  const path = '/api/projects/organization-project/commits'
+  const first = await callApi({ path, session: 'user-session' })
+  const again = await callApi({ path, session: 'manager-session' })
+  const second = await callApi({ path: `${path}?page=2`, session: 'user-session' })
+  assert.equal(first.status, 200)
+  assert.deepEqual(first.body.commits[0], {
+    sha: 'c', parents: ['b'], message: 'Commit c', author: 'user', date: '2026-01-01T00:00:00Z',
+    url: 'https://github.com/user/scanner/commit/c',
+  })
+  assert.equal(first.body.hasMore, true)
+  assert.deepEqual(again.body, first.body)
+  assert.equal(second.body.hasMore, false)
+  assert.equal(requested.length, 2)
+  assert.equal(requested[0].pathname, '/repos/user/scanner/commits')
+  assert.equal(requested[1].searchParams.get('sha'), 'c')
+})
+
+test('commit history is limited to visible approved projects and valid pages', async () => {
+  createApprovedProject()
+  database.setSubmissionHidden('organization-project', true)
+  const hidden = await callApi({ path: '/api/projects/organization-project/commits', session: 'user-session' })
+  const missing = await callApi({ path: '/api/projects/nothing/commits', session: 'user-session' })
+  const badPage = await callApi({ path: '/api/projects/organization-project/commits?page=0', session: 'user-session' })
+  assert.equal(hidden.status, 404)
+  assert.equal(missing.status, 404)
+  assert.equal(badPage.status, 400)
+})
+
+test('history failures are reported and not cached', async () => {
+  createApprovedProject()
+  const path = '/api/projects/organization-project/commits'
+  globalThis.fetch = async () => ({ ok: false, status: 403, headers: new Headers({ 'x-ratelimit-remaining': '0' }) })
+  const limited = await callApi({ path, session: 'user-session' })
+  assert.equal(limited.status, 503)
+
+  globalThis.fetch = async () => ({ ok: false, status: 409, headers: new Headers() })
+  const empty = await callApi({ path, session: 'user-session' })
+  assert.equal(empty.status, 200)
+  assert.deepEqual(empty.body, { commits: [], hasMore: false })
 })

@@ -1,6 +1,8 @@
 import { randomUUID } from 'node:crypto'
 import { createOrganizationRepository, GithubOrgError } from './githubOrg.js'
+import { getCommitHistory, GithubHistoryError, maxHistoryPage } from './githubHistory.js'
 
+const memberRoles = new Set(['user', 'manager', 'admin', 'superadmin'])
 const staffRoles = new Set(['manager', 'admin', 'superadmin'])
 const adminRoles = new Set(['admin', 'superadmin'])
 const submissionCategories = new Set(['Tool', 'Research', 'Framework', 'Other'])
@@ -107,16 +109,32 @@ export const handleApiRequest = async (request, response, cookies, sessions, dat
   }
 
   if (method === 'GET' && pathname === '/api/projects') {
+    if (denied(response, user, memberRoles)) return true
     return send(response, 200, { projects: database.listApprovedSubmissions().map(publicProject) })
   }
 
+  const commitsMatch = pathname.match(/^\/api\/projects\/([^/]+)\/commits$/)
+  if (method === 'GET' && commitsMatch) {
+    if (denied(response, user, memberRoles)) return true
+    const page = Number(new URL(request.url, 'http://localhost').searchParams.get('page') || 1)
+    if (!Number.isInteger(page) || page < 1 || page > maxHistoryPage) return send(response, 400, { error: 'Choose a valid history page.' })
+    const project = database.getSubmission(commitsMatch[1])
+    if (!project || project.status !== 'approved' || project.hidden) return send(response, 404, { error: 'Project not found.' })
+    try {
+      return send(response, 200, await getCommitHistory(project, page))
+    } catch (cause) {
+      if (cause instanceof GithubHistoryError) return send(response, cause.status, { error: cause.message })
+      throw cause
+    }
+  }
+
   if (method === 'GET' && pathname === '/api/notifications') {
-    if (denied(response, user, new Set(['user', 'manager', 'admin', 'superadmin']))) return true
+    if (denied(response, user, memberRoles)) return true
     return send(response, 200, { notifications: database.listNotifications(user.id) })
   }
 
   if (method === 'PATCH' && pathname === '/api/notifications') {
-    if (denied(response, user, new Set(['user', 'manager', 'admin', 'superadmin']))) return true
+    if (denied(response, user, memberRoles)) return true
     const body = await readJson(request)
     const notificationIds = Array.isArray(body.ids) ? body.ids.filter((id) => typeof id === 'string').slice(0, 50) : []
     database.markNotificationsRead(user.id, notificationIds)
@@ -124,7 +142,7 @@ export const handleApiRequest = async (request, response, cookies, sessions, dat
   }
 
   if (method === 'POST' && pathname === '/api/profile') {
-    if (denied(response, user, new Set(['user', 'manager', 'admin', 'superadmin']))) return true
+    if (denied(response, user, memberRoles)) return true
     const body = await readJson(request)
     const name = typeof body.name === 'string' ? body.name.trim() : ''
     const contactEmail = typeof body.contactEmail === 'string' ? body.contactEmail.trim().toLowerCase() : ''
@@ -138,7 +156,7 @@ export const handleApiRequest = async (request, response, cookies, sessions, dat
   }
 
   if (method === 'POST' && pathname === '/api/projects') {
-    if (denied(response, user, new Set(['user', 'manager', 'admin', 'superadmin']))) return true
+    if (denied(response, user, memberRoles)) return true
     if (!user.github) return send(response, 409, { error: 'Connect your GitHub account before submitting a repository.' })
     const body = await readJson(request)
     if (!submissionCategories.has(body.category)) return send(response, 400, { error: 'Choose a valid project category.' })
