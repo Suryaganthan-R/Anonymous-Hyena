@@ -20,7 +20,7 @@ export const clearCommitHistoryCache = () => cache.clear()
  * history of a project made private after approval would still be served. The
  * organization token is deliberately not reused here.
  */
-const requestHeaders = () => {
+export const githubReadHeaders = () => {
   const token = process.env.GITHUB_READ_TOKEN?.trim()
   return {
     accept: 'application/vnd.github+json',
@@ -28,6 +28,9 @@ const requestHeaders = () => {
     ...(token ? { authorization: `Bearer ${token}` } : {}),
   }
 }
+
+export const isRateLimited = (response) => response.status === 429
+  || (response.status === 403 && response.headers.get('x-ratelimit-remaining') === '0')
 
 const fetchPage = async (project, page, head) => {
   const repository = `${encodeURIComponent(project.repoOwner)}/${encodeURIComponent(project.name)}`
@@ -38,7 +41,7 @@ const fetchPage = async (project, page, head) => {
 
   let response
   try {
-    response = await fetch(url.href, { headers: requestHeaders(), signal: AbortSignal.timeout(10_000) })
+    response = await fetch(url.href, { headers: githubReadHeaders(), signal: AbortSignal.timeout(10_000) })
   } catch {
     throw new GithubHistoryError('GitHub could not be reached. Try again shortly.')
   }
@@ -46,7 +49,7 @@ const fetchPage = async (project, page, head) => {
   // GitHub answers 409 for a repository without any commits.
   if (response.status === 409) return { commits: [], hasMore: false }
   if (response.status === 404) throw new GithubHistoryError('This repository is no longer publicly available.', 404)
-  if (response.status === 429 || (response.status === 403 && response.headers.get('x-ratelimit-remaining') === '0')) {
+  if (isRateLimited(response)) {
     throw new GithubHistoryError('GitHub rate limit reached. Try again later.', 503)
   }
   const payload = response.ok ? await response.json().catch(() => null) : null

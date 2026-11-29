@@ -2,6 +2,7 @@ import { createServer } from 'node:http'
 import { randomBytes, timingSafeEqual } from 'node:crypto'
 import { AppDatabase } from './database.js'
 import { handleApiError, handleApiRequest } from './api.js'
+import { startActivityRefresh } from './projectActivity.js'
 
 const port = Number(process.env.AUTH_PORT || 8787)
 const appUrl = process.env.APP_URL || 'http://localhost:5173'
@@ -141,4 +142,7 @@ const server = createServer((request, response) => {
   handleRequest(request, response).catch((cause) => handleApiError(response, cause))
 })
 
-server.listen(port, () => console.log(`Auth server listening on http://localhost:${port}; OAuth callback origin is ${appUrl}`))
+server.listen(port, () => {
+  console.log(`Auth server listening on http://localhost:${port}; OAuth callback origin is ${appUrl}`)
+  startActivityRefresh(database)
+})
