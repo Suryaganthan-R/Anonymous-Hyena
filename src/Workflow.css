@@ -463,7 +463,12 @@
 
 .admin-section { padding-top: 28px; }
 .admin-section-heading { margin-bottom: 18px; }
-.admin-filters { margin-bottom: 18px; }
+.admin-toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px; margin-bottom: 18px; }
+.admin-toolbar .admin-filters { margin: 0; padding-bottom: 0; border-bottom: 0; }
+.admin-search { flex: 0 1 400px; }
+.admin-filter-count { display: inline-block; min-width: 1.7em; margin-left: 8px; padding: 1px 5px; border: 1px solid currentColor; border-radius: 4px; font-size: 0.85em; text-align: center; }
+.admin-repo-link { display: inline-flex; }
+.admin-pagination { flex-wrap: wrap; }
 .admin-list { display: grid; gap: 12px; }
 
 .admin-submission {
@@ -529,6 +534,7 @@
   .admin-submission { grid-template-columns: 1fr; }
   .admin-heading { align-items: start; flex-direction: column; }
   .admin-identity { text-align: left; overflow-wrap: anywhere; }
+  .admin-search { flex-basis: 100%; }
 }
 
 @media (max-width: 640px) {
