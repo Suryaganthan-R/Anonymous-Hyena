@@ -165,7 +165,8 @@
    * out of the flow, so the community card fills what is left and scrolls
    * instead of growing past it.
    */
-  .detail-grid-history .history-panel { min-height: 760px; }
+  .detail-grid-history .history-panel { min-height: 860px; }
+  .detail-grid-history .history-canvas { height: clamp(420px, 62vh, 560px); }
   .detail-side { position: relative; }
   .detail-side-inner { position: absolute; inset: 0; }
   .detail-side-inner .community-panel { flex: 1; min-height: 0; }

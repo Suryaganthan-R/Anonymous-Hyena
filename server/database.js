@@ -7,6 +7,8 @@ import { fileURLToPath } from 'node:url'
 const superadminEmail = 'mistermanuniq@gmail.com'
 const defaultDatabasePath = fileURLToPath(new URL('./data/anonymous-hyena.sqlite', import.meta.url))
 
+const parseList = (value) => value ? JSON.parse(value) : []
+
 const toUser = (row) => row && ({
   id: row.google_id,
   email: row.email,
@@ -15,6 +17,8 @@ const toUser = (row) => row && ({
   bio: row.bio,
   avatarUrl: row.avatar_url,
   role: row.role,
+  publicId: row.public_id,
+  skills: parseList(row.skills),
   github: row.github_login ? {
     id: row.github_id,
     login: row.github_login,
@@ -63,13 +67,31 @@ const toNotification = (row) => row && ({
 
 const toInterest = (row) => row && ({
   userId: row.user_id,
+  personId: row.public_id,
   name: row.name,
   email: row.email,
   githubUrl: row.github_url,
+  message: row.message,
+  status: row.status,
   createdAt: row.created_at,
 })
 
+const toInsights = (row) => row && ({
+  stars: row.stars,
+  openIssues: row.open_issues,
+  contributors: row.contributors,
+  languages: parseList(row.languages),
+  statsFetchedAt: row.stats_fetched_at,
+  statsAttemptedAt: row.stats_attempted_at,
+  readmeHtml: row.readme_html,
+  readmeFetchedAt: row.readme_fetched_at,
+  readmeAttemptedAt: row.readme_attempted_at,
+})
+
+const trendingWindow = 14 * 24 * 60 * 60 * 1000
+
 export const interestNotificationId = (submissionId, userId) => `interest:${submissionId}:${userId}`
+export const statusNotificationId = (submissionId, userId) => `interest-status:${submissionId}:${userId}`
 
 export class AppDatabase {
   constructor(filename = process.env.DATABASE_PATH || defaultDatabasePath) {
@@ -144,6 +166,32 @@ export class AppDatabase {
         created_at TEXT NOT NULL,
         PRIMARY KEY (submission_id, user_id)
       );
+      CREATE TABLE IF NOT EXISTS sessions (
+        token_hash TEXT PRIMARY KEY,
+        user_id TEXT NOT NULL REFERENCES users(google_id) ON DELETE CASCADE,
+        expires_at TEXT NOT NULL
+      );
+      CREATE TABLE IF NOT EXISTS project_help (
+        submission_id TEXT PRIMARY KEY REFERENCES submissions(id) ON DELETE CASCADE,
+        skills TEXT NOT NULL DEFAULT '[]',
+        details TEXT NOT NULL DEFAULT ''
+      );
+      CREATE TABLE IF NOT EXISTS project_insights (
+        submission_id TEXT PRIMARY KEY REFERENCES submissions(id) ON DELETE CASCADE,
+        stars INTEGER,
+        open_issues INTEGER,
+        contributors INTEGER,
+        languages TEXT,
+        stats_fetched_at TEXT,
+        stats_attempted_at TEXT,
+        readme_html TEXT,
+        readme_fetched_at TEXT,
+        readme_attempted_at TEXT
+      );
+      CREATE TABLE IF NOT EXISTS email_log (
+        key TEXT PRIMARY KEY,
+        sent_at TEXT NOT NULL
+      );
       CREATE INDEX IF NOT EXISTS submissions_status_created ON submissions(status, created_at DESC);
       CREATE INDEX IF NOT EXISTS submissions_submitter ON submissions(submitted_by, created_at DESC);
       CREATE INDEX IF NOT EXISTS notifications_user_created ON notifications(user_id, created_at DESC);
@@ -173,6 +221,22 @@ export class AppDatabase {
     if (!submissionColumns.some((column) => column.name === 'activity_checked_at')) {
       this.connection.exec('ALTER TABLE submissions ADD COLUMN activity_checked_at TEXT')
     }
+    this.addColumn('users', 'public_id', 'TEXT')
+    this.addColumn('users', 'skills', "TEXT NOT NULL DEFAULT '[]'")
+    this.addColumn('project_interests', 'message', "TEXT NOT NULL DEFAULT ''")
+    this.addColumn('project_interests', 'status', "TEXT NOT NULL DEFAULT 'new'")
+    this.assignPublicIds()
+    this.connection.exec('CREATE UNIQUE INDEX IF NOT EXISTS users_public_id ON users(public_id)')
+  }
+
+  addColumn(table, column, definition) {
+    const exists = this.connection.prepare(`PRAGMA table_info(${table})`).all().some((item) => item.name === column)
+    if (!exists) this.connection.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${definition}`)
+  }
+
+  /** The ID used in profile links, so the Google account ID is never put in a URL. */
+  assignPublicIds() {
+    this.connection.exec('UPDATE users SET public_id = lower(hex(randomblob(16))) WHERE public_id IS NULL')
   }
 
   getUser(googleId) {
@@ -198,6 +262,7 @@ export class AppDatabase {
       `).run(profile.sub, email, invite?.name || profile.name || email, profile.picture || '', role, now, now)
     }
     if (invite) this.connection.prepare('DELETE FROM user_invites WHERE id = ?').run(invite.id)
+    this.assignPublicIds()
 
     return this.getUser(profile.sub)
   }
@@ -331,9 +396,21 @@ export class AppDatabase {
 
   deleteSubmission(id) {
     const deleted = this.connection.prepare('DELETE FROM submissions WHERE id = ? AND status = \'approved\'').run(id).changes > 0
-    // Likes and interests cascade; the notifications about them do not.
-    if (deleted) this.connection.prepare("DELETE FROM notifications WHERE kind = 'project_interest' AND submission_id = ?").run(id)
+    if (deleted) this.clearProjectNotifications(id)
     return deleted
+  }
+
+  /** Removes a user's own project in any state. */
+  deleteOwnSubmission(id, userId) {
+    const deleted = this.connection.prepare('DELETE FROM submissions WHERE id = ? AND submitted_by = ?').run(id, userId).changes > 0
+    if (deleted) this.clearProjectNotifications(id)
+    return deleted
+  }
+
+  // Likes, interests and cached details cascade; notifications about them do not.
+  clearProjectNotifications(submissionId) {
+    this.connection.prepare("DELETE FROM notifications WHERE kind IN ('project_interest', 'interest_status', 'project_edited') AND submission_id = ?")
+      .run(submissionId)
   }
 
   getLikes(submissionId, userId) {
@@ -353,31 +430,49 @@ export class AppDatabase {
   }
 
   getInterest(submissionId, userId) {
-    return toInterest(this.connection.prepare('SELECT * FROM project_interests WHERE submission_id = ? AND user_id = ?').get(submissionId, userId))
+    return toInterest(this.connection.prepare(`
+      SELECT i.*, u.public_id FROM project_interests i JOIN users u ON u.google_id = i.user_id
+      WHERE i.submission_id = ? AND i.user_id = ?
+    `).get(submissionId, userId))
   }
 
   listInterests(submissionId) {
-    return this.connection.prepare('SELECT * FROM project_interests WHERE submission_id = ? ORDER BY created_at DESC, rowid DESC')
-      .all(submissionId).map(toInterest)
+    return this.connection.prepare(`
+      SELECT i.*, u.public_id FROM project_interests i JOIN users u ON u.google_id = i.user_id
+      WHERE i.submission_id = ? ORDER BY i.created_at DESC, i.rowid DESC
+    `).all(submissionId).map(toInterest)
   }
 
   /** Returns false when this user has already registered interest in the project. */
-  createInterest({ submissionId, userId, name, email, githubUrl }) {
+  createInterest({ submissionId, userId, name, email, githubUrl, message = '' }) {
     return this.connection.prepare(`
-      INSERT OR IGNORE INTO project_interests (submission_id, user_id, name, email, github_url, created_at)
-      VALUES (?, ?, ?, ?, ?, ?)
-    `).run(submissionId, userId, name, email, githubUrl, new Date().toISOString()).changes > 0
+      INSERT OR IGNORE INTO project_interests (submission_id, user_id, name, email, github_url, message, created_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?)
+    `).run(submissionId, userId, name, email, githubUrl, message, new Date().toISOString()).changes > 0
+  }
+
+  setInterestStatus(submissionId, userId, status) {
+    return this.connection.prepare('UPDATE project_interests SET status = ? WHERE submission_id = ? AND user_id = ?')
+      .run(status, submissionId, userId).changes > 0
   }
 
   deleteInterest(submissionId, userId) {
     const deleted = this.connection.prepare('DELETE FROM project_interests WHERE submission_id = ? AND user_id = ?').run(submissionId, userId).changes > 0
-    if (deleted) this.connection.prepare('DELETE FROM notifications WHERE id = ?').run(interestNotificationId(submissionId, userId))
+    if (deleted) {
+      const remove = this.connection.prepare('DELETE FROM notifications WHERE id = ?')
+      remove.run(interestNotificationId(submissionId, userId))
+      remove.run(statusNotificationId(submissionId, userId))
+    }
     return deleted
+  }
+
+  deleteNotification(id) {
+    this.connection.prepare('DELETE FROM notifications WHERE id = ?').run(id)
   }
 
   createNotification({ id = randomUUID(), userId, kind, message, submissionId }) {
     this.connection.prepare(`
-      INSERT INTO notifications (id, user_id, kind, message, submission_id, created_at)
+      INSERT OR REPLACE INTO notifications (id, user_id, kind, message, submission_id, created_at)
       VALUES (?, ?, ?, ?, ?, ?)
     `).run(id, userId, kind, message, submissionId, new Date().toISOString())
     return this.getNotification(userId, id)
@@ -463,6 +558,10 @@ export class AppDatabase {
           SELECT 'interest:' || submission_id || ':' || user_id FROM project_interests WHERE user_id = ?
         )
       `).run(googleId)
+      this.connection.prepare(`
+        DELETE FROM notifications WHERE kind IN ('project_interest', 'interest_status', 'project_edited')
+          AND submission_id IN (SELECT id FROM submissions WHERE submitted_by = ?)
+      `).run(googleId)
       this.connection.prepare('DELETE FROM user_invites WHERE invited_by = ?').run(googleId)
       this.connection.prepare('DELETE FROM submissions WHERE submitted_by = ?').run(googleId)
       this.connection.prepare('UPDATE submissions SET reviewer_id = NULL WHERE reviewer_id = ?').run(googleId)
@@ -473,6 +572,133 @@ export class AppDatabase {
       this.connection.exec('ROLLBACK')
       throw cause
     }
+  }
+
+  saveSession(tokenHash, userId, expiresAt) {
+    this.connection.prepare('INSERT OR REPLACE INTO sessions (token_hash, user_id, expires_at) VALUES (?, ?, ?)').run(tokenHash, userId, expiresAt)
+  }
+
+  findSessionUser(tokenHash) {
+    return this.connection.prepare('SELECT user_id FROM sessions WHERE token_hash = ? AND expires_at > ?')
+      .get(tokenHash, new Date().toISOString())?.user_id
+  }
+
+  deleteSession(tokenHash) {
+    this.connection.prepare('DELETE FROM sessions WHERE token_hash = ?').run(tokenHash)
+  }
+
+  deleteExpiredSessions() {
+    this.connection.prepare('DELETE FROM sessions WHERE expires_at <= ?').run(new Date().toISOString())
+  }
+
+  getUserByPublicId(publicId) {
+    return toUser(this.connection.prepare('SELECT * FROM users WHERE public_id = ?').get(publicId))
+  }
+
+  updateSkills(googleId, skills) {
+    this.connection.prepare('UPDATE users SET skills = ?, updated_at = ? WHERE google_id = ?')
+      .run(JSON.stringify(skills), new Date().toISOString(), googleId)
+    return this.getUser(googleId)
+  }
+
+  /** A user's projects in every state, with their response counts and help request. */
+  listOwnSubmissions(userId) {
+    return this.connection.prepare(`
+      SELECT s.*, h.skills AS help_skills, h.details AS help_details,
+        (SELECT COUNT(*) FROM project_likes l WHERE l.submission_id = s.id) AS likes,
+        (SELECT COUNT(*) FROM project_interests i WHERE i.submission_id = s.id) AS interested
+      FROM submissions s LEFT JOIN project_help h ON h.submission_id = s.id
+      WHERE s.submitted_by = ? ORDER BY s.created_at DESC, s.rowid DESC
+    `).all(userId).map((row) => ({
+      ...toSubmission(row),
+      helpSkills: parseList(row.help_skills),
+      helpDetails: row.help_details || '',
+      likes: row.likes,
+      interested: row.interested,
+    }))
+  }
+
+  updateOwnProject(id, { description, helpSkills, helpDetails }) {
+    this.connection.prepare('UPDATE submissions SET description = ? WHERE id = ?').run(description, id)
+    this.connection.prepare(`
+      INSERT INTO project_help (submission_id, skills, details) VALUES (?, ?, ?)
+      ON CONFLICT (submission_id) DO UPDATE SET skills = excluded.skills, details = excluded.details
+    `).run(id, JSON.stringify(helpSkills), helpDetails)
+  }
+
+  /** What the public project list shows beyond the submission itself, by project ID. */
+  getPublicProjectExtras() {
+    const since = new Date(Date.now() - trendingWindow).toISOString()
+    const rows = this.connection.prepare(`
+      SELECT s.id, u.public_id, h.skills, h.details, n.contributors,
+        (SELECT COUNT(*) FROM project_likes l WHERE l.submission_id = s.id) AS likes,
+        (SELECT COUNT(*) FROM project_likes l WHERE l.submission_id = s.id AND l.created_at >= ?)
+          + (SELECT COUNT(*) FROM project_interests i WHERE i.submission_id = s.id AND i.created_at >= ?) AS recent
+      FROM submissions s
+      JOIN users u ON u.google_id = s.submitted_by
+      LEFT JOIN project_help h ON h.submission_id = s.id
+      LEFT JOIN project_insights n ON n.submission_id = s.id
+      WHERE s.status = 'approved' AND s.hidden = 0
+    `).all(since, since)
+    return new Map(rows.map((row) => [row.id, {
+      maintainerId: row.public_id,
+      likes: row.likes,
+      recentActivity: row.recent,
+      helpSkills: parseList(row.skills),
+      helpDetails: row.details || '',
+      contributors: row.contributors,
+    }]))
+  }
+
+  getInsights(submissionId) {
+    return toInsights(this.connection.prepare('SELECT * FROM project_insights WHERE submission_id = ?').get(submissionId))
+  }
+
+  markInsightsAttempt(submissionId, part) {
+    const column = part === 'readme' ? 'readme_attempted_at' : 'stats_attempted_at'
+    this.connection.prepare(`
+      INSERT INTO project_insights (submission_id, ${column}) VALUES (?, ?)
+      ON CONFLICT (submission_id) DO UPDATE SET ${column} = excluded.${column}
+    `).run(submissionId, new Date().toISOString())
+  }
+
+  saveStats(submissionId, { stars, openIssues, contributors, languages }) {
+    this.connection.prepare(`
+      UPDATE project_insights SET stars = ?, open_issues = ?, contributors = ?, languages = ?, stats_fetched_at = ?
+      WHERE submission_id = ?
+    `).run(stars, openIssues, contributors, JSON.stringify(languages), new Date().toISOString(), submissionId)
+  }
+
+  saveReadme(submissionId, html) {
+    this.connection.prepare('UPDATE project_insights SET readme_html = ?, readme_fetched_at = ? WHERE submission_id = ?')
+      .run(html, new Date().toISOString(), submissionId)
+  }
+
+  /** Forgets cached content but keeps the attempt times, so GitHub is not asked again at once. */
+  clearInsights(submissionId) {
+    this.connection.prepare(`
+      UPDATE project_insights SET stars = NULL, open_issues = NULL, contributors = NULL, languages = NULL,
+        stats_fetched_at = NULL, readme_html = NULL, readme_fetched_at = NULL
+      WHERE submission_id = ?
+    `).run(submissionId)
+  }
+
+  /** Published projects whose figures are missing or old, longest untried first. */
+  listProjectsForStats(limit, staleBefore) {
+    return this.connection.prepare(`
+      SELECT s.* FROM submissions s LEFT JOIN project_insights n ON n.submission_id = s.id
+      WHERE s.status = 'approved' AND s.hidden = 0 AND (n.stats_fetched_at IS NULL OR n.stats_fetched_at < ?)
+      ORDER BY n.stats_attempted_at ASC, s.rowid ASC LIMIT ?
+    `).all(staleBefore, limit).map(toSubmission)
+  }
+
+  /** Records an email about to be sent, unless the same one went out within the window. */
+  claimEmail(key, windowMs) {
+    const now = Date.now()
+    return this.connection.prepare(`
+      INSERT INTO email_log (key, sent_at) VALUES (?, ?)
+      ON CONFLICT (key) DO UPDATE SET sent_at = excluded.sent_at WHERE email_log.sent_at < ?
+    `).run(key, new Date(now).toISOString(), new Date(now - windowMs).toISOString()).changes > 0
   }
 
   close() {

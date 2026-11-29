@@ -5,6 +5,7 @@ function ProfileDialog({ user, onClose, onSaved }) {
   const [name, setName] = useState(user.name || '')
   const [contactEmail, setContactEmail] = useState(user.contactEmail || '')
   const [bio, setBio] = useState(user.bio || '')
+  const [skills, setSkills] = useState((user.skills || []).join(', '))
   const [error, setError] = useState('')
   const [saving, setSaving] = useState(false)
 
@@ -15,7 +16,7 @@ function ProfileDialog({ user, onClose, onSaved }) {
     try {
       const result = await requestJson('/api/profile', {
         method: 'POST',
-        body: JSON.stringify({ name, contactEmail, bio }),
+        body: JSON.stringify({ name, contactEmail, bio, skills }),
       })
       onSaved(result.user)
       onClose()
@@ -38,6 +39,8 @@ function ProfileDialog({ user, onClose, onSaved }) {
           <label className="form-field">Google sign-in email<input type="email" value={user.email} readOnly /></label>
           <label className="form-field">Contact email<input type="email" maxLength={254} value={contactEmail} onChange={(event) => setContactEmail(event.target.value)} placeholder="name@example.com" /></label>
           <label className="form-field">About you<textarea maxLength={500} rows={4} value={bio} onChange={(event) => setBio(event.target.value)} placeholder="A short profile for your project submissions" /></label>
+          <label className="form-field">Skills<input maxLength={260} value={skills} onChange={(event) => setSkills(event.target.value)} placeholder="Up to 8, separated by commas" /></label>
+          <p className="form-context">Signed-in users can see your name, about text, skills and GitHub account on your profile. Your email addresses are not shown there.</p>
           {error && <p className="form-error" role="alert">{error}</p>}
           <div className="dialog-actions"><button type="button" className="secondary-button" onClick={onClose}>Cancel</button><button type="submit" className="primary-button" disabled={saving}>{saving ? 'Saving…' : 'Save profile'}</button></div>
         </form>

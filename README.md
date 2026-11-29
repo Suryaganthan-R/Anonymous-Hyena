@@ -31,6 +31,18 @@ Signed-in users can submit public GitHub repositories owned by their connected G
 
 Signed-in users can like a project and register interest in contributing with their name, email and GitHub profile link. Those details are sent only to the project's submitter, who gets a navbar notification and sees the list on the project page. Users can withdraw their interest.
 
+### Pages, profiles and discovery
+
+Project pages, profiles and **My projects** have their own addresses (`#/projects/…`, `#/people/…`, `#/my-projects`), and notifications open the page they are about. Submitters can edit or withdraw their projects; edits to a published project are public at once and notify staff. Owners can list the skills they need, which visitors can filter by, and mark interest requests as contacted or accepted. Signed-in users can view a contributor's profile, which shows their name, about text, skills, GitHub account and published projects, but no email address.
+
+Project pages show stars, contributors, open issues and pull requests, languages and the README, read from GitHub and cached in the database for six hours.
+
+Sign-in sessions are stored in the database for 30 days, so restarting the server does not sign anyone out.
+
+### Email alerts (optional)
+
+Set `SMTP_URL` and `MAIL_FROM` to email a project owner when someone is interested, and staff when a project is submitted. Without both, no email is sent. The same alert is sent at most once a day.
+
 The server refreshes each published project's last push date every 15 minutes, which drives the **Most recent** sort and the **Updated** date. With `GITHUB_READ_TOKEN` it checks up to 100 projects each time; without it, 5, taking turns.
 
 Signed-in users can edit their display name, contact email, and profile bio. The verified Google sign-in email is read-only.

@@ -519,7 +519,21 @@ button.text-link:hover { background: var(--yellow); }
   background: var(--surface);
   box-shadow: var(--shadow);
 }
-.community-panel h3 { color: var(--ink); }
+.community-panel h3,
+.languages h3,
+.my-project-heading h2,
+.profile-summary h1,
+.profile-projects h2,
+.page-heading h1 { color: var(--ink); }
+.tag-list li { border: 2px solid var(--ink); background: var(--sky-soft); color: var(--ink); font-weight: 800; }
+.stat-tiles > div { border: var(--line); background: var(--paper); }
+.stat-tiles dt, .languages li span:last-child, .community-status { color: var(--muted); font-weight: 700; }
+.language-bar { border: 2px solid var(--ink); height: 14px; }
+.language-dot { border: 2px solid var(--ink); width: 12px; height: 12px; }
+.page-heading { border: var(--line); box-shadow: var(--shadow); }
+.profile-avatar { border: var(--line); background: var(--yellow); }
+.readme-frame { border: var(--line); background: var(--surface); }
+.community-status select { border: 2px solid var(--ink); }
 .community-interested li { border: 2px solid var(--ink); }
 .detail-hero h1 { color: var(--ink); overflow-wrap: anywhere; }
 .detail-hero p { color: var(--ink); }

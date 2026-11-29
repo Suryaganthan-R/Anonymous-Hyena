@@ -2,6 +2,9 @@ import { randomUUID } from 'node:crypto'
 import { createOrganizationRepository, GithubOrgError } from './githubOrg.js'
 import { getCommitHistory, GithubHistoryError, maxHistoryPage } from './githubHistory.js'
 import { interestNotificationId } from './database.js'
+import { emailInterestAlert, emailSubmissionAlert } from './mailer.js'
+import { handleCommunityRequest } from './communityApi.js'
+import { parseTags } from './tags.js'
 
 const memberRoles = new Set(['user', 'manager', 'admin', 'superadmin'])
 const staffRoles = new Set(['manager', 'admin', 'superadmin'])
@@ -58,6 +61,11 @@ const publicProject = (project) => ({
   featured: project.featured,
 })
 
+export const listPublicProjects = (database, projects = database.listApprovedSubmissions()) => {
+  const extras = database.getPublicProjectExtras()
+  return projects.map((project) => ({ ...publicProject(project), ...extras.get(project.id) }))
+}
+
 const reviewProject = (project) => ({
   id: project.id,
   name: project.name,
@@ -81,7 +89,7 @@ const reviewProject = (project) => ({
 })
 
 // The user ID stays on the server.
-const publicInterest = ({ name, email, githubUrl, createdAt }) => ({ name, email, githubUrl, createdAt })
+const publicInterest = ({ personId, name, email, githubUrl, message, status, createdAt }) => ({ personId, name, email, githubUrl, message, status, createdAt })
 
 /** A canonical profile link, or null when the value is not a GitHub profile. */
 const githubProfileUrl = (value) => {
@@ -129,7 +137,7 @@ export const handleApiRequest = async (request, response, cookies, sessions, dat
 
   if (method === 'GET' && pathname === '/api/projects') {
     if (denied(response, user, memberRoles)) return true
-    return send(response, 200, { projects: database.listApprovedSubmissions().map(publicProject) })
+    return send(response, 200, { projects: listPublicProjects(database) })
   }
 
   const commitsMatch = pathname.match(/^\/api\/projects\/([^/]+)\/commits$/)
@@ -146,6 +154,8 @@ export const handleApiRequest = async (request, response, cookies, sessions, dat
       throw cause
     }
   }
+
+  if (await handleCommunityRequest({ request, response, method, pathname, user, database, send, readJson, denied, listPublicProjects })) return true
 
   const communityMatch = pathname.match(/^\/api\/projects\/([^/]+)\/(community|like|interest)$/)
   if (communityMatch) {
@@ -190,7 +200,9 @@ export const handleApiRequest = async (request, response, cookies, sessions, dat
     if (!name || name.length > 80) return send(response, 400, { error: 'Name is required and must be 80 characters or fewer.' })
     if (!emailPattern.test(email) || email.length > 254) return send(response, 400, { error: 'Enter a valid email address.' })
     if (!githubUrl) return send(response, 400, { error: 'Enter your GitHub profile link, such as https://github.com/username.' })
-    if (!database.createInterest({ submissionId: project.id, userId: user.id, name, email, githubUrl })) {
+    const message = typeof body.message === 'string' ? body.message.trim() : ''
+    if (message.length > 500) return send(response, 400, { error: 'Your message must be 500 characters or fewer.' })
+    if (!database.createInterest({ submissionId: project.id, userId: user.id, name, email, githubUrl, message })) {
       return send(response, 409, { error: 'You have already registered interest in this project.' })
     }
     database.createNotification({
@@ -200,6 +212,8 @@ export const handleApiRequest = async (request, response, cookies, sessions, dat
       message: `${name} is interested in contributing to "${project.name}". Open the project to see their details.`,
       submissionId: project.id,
     })
+    // Not awaited: a slow mail server must not delay the response.
+    emailInterestAlert(database, { owner: database.getUser(project.submitterId), project, personName: name, personId: user.id })
     return send(response, 201, { interest: publicInterest(database.getInterest(project.id, user.id)) })
   }
 
@@ -227,7 +241,11 @@ export const handleApiRequest = async (request, response, cookies, sessions, dat
       return send(response, 400, { error: 'Enter a valid contact email address.' })
     }
     if (bio.length > 500) return send(response, 400, { error: 'Bio must be 500 characters or fewer.' })
-    return send(response, 200, { user: database.updateProfile(user.id, { name, contactEmail, bio }) })
+    // Skills are left as they are when a request does not mention them.
+    const skills = body.skills === undefined ? user.skills : parseTags(body.skills)
+    if (!skills) return send(response, 400, { error: 'List up to 8 skills of 30 characters or fewer.' })
+    database.updateProfile(user.id, { name, contactEmail, bio })
+    return send(response, 200, { user: database.updateSkills(user.id, skills) })
   }
 
   if (method === 'POST' && pathname === '/api/projects') {
@@ -282,6 +300,7 @@ export const handleApiRequest = async (request, response, cookies, sessions, dat
       submittedBy: user.id,
     }
     database.createSubmission(submission)
+    emailSubmissionAlert(database, { submitterName: user.name, repositoryName: submission.repoName, repoUrl: submission.repoUrl })
     return send(response, 201, { submission: { id: submission.id, name: submission.repoName, status: 'pending' } })
   }
 

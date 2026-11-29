@@ -3,6 +3,8 @@ import { randomBytes, timingSafeEqual } from 'node:crypto'
 import { AppDatabase } from './database.js'
 import { handleApiError, handleApiRequest } from './api.js'
 import { startActivityRefresh } from './projectActivity.js'
+import { startInsightsRefresh } from './projectInsights.js'
+import { SessionStore } from './sessionStore.js'
 
 const port = Number(process.env.AUTH_PORT || 8787)
 const appUrl = process.env.APP_URL || 'http://localhost:5173'
@@ -12,9 +14,9 @@ const githubClientId = process.env.GITHUB_CLIENT_ID
 const githubClientSecret = process.env.GITHUB_CLIENT_SECRET
 const googleRedirectUri = `${appUrl}/auth/google/callback`
 const githubRedirectUri = `${appUrl}/auth/github/callback`
-const sessions = new Map()
 const oauthStates = new Map()
 const database = new AppDatabase()
+const sessions = new SessionStore(database)
 
 const send = (response, status, body, headers = {}) => {
   response.writeHead(status, { 'content-type': 'application/json; charset=utf-8', ...headers })
@@ -145,4 +147,5 @@ const server = createServer((request, response) => {
 server.listen(port, () => {
   console.log(`Auth server listening on http://localhost:${port}; OAuth callback origin is ${appUrl}`)
   startActivityRefresh(database)
+  startInsightsRefresh(database)
 })

@@ -911,7 +911,27 @@ button:disabled:hover {
   background: rgba(11, 11, 26, 0.95);
 }
 .detail-hero p { color: var(--text); }
-.community-panel h3 { color: var(--text); font-weight: 800; }
+.community-panel h3,
+.languages h3,
+.my-project-heading h2,
+.profile-summary h1,
+.profile-projects h2,
+.page-heading h1 { color: var(--text); font-weight: 800; }
+.stats-panel .stat-tiles > div,
+.profile-card .stat-tiles > div,
+.tag-list li { background: rgba(30, 24, 64, 0.85); }
+.tag-list li { border-color: rgba(34, 230, 255, 0.5); color: var(--text); font-family: var(--font-mono); }
+.stat-tiles dt, .languages ul, .community-status { font-family: var(--font-mono); }
+.stat-tiles dd { color: var(--cyan); }
+.help-panel p, .my-project p:not(.panel-note), .profile-summary p:not(.panel-note) { color: var(--text); }
+.page-heading { background: rgba(11, 11, 26, 0.95); }
+.profile-avatar { border-color: var(--magenta); color: var(--text); background: rgba(176, 52, 235, 0.3); box-shadow: 0 0 18px rgba(230, 76, 255, 0.4); }
+.profile-link, .readme-panel a { color: var(--cyan); }
+.profile-projects h2, .trending-block h2 { color: var(--text); }
+.readme-frame { background: #0a0918; }
+.detail-page .detail-panel { --fill: rgba(11, 11, 26, 0.95); }
+.detail-page .detail-panel.history-panel { --fill: #0a0918; }
+.detail-page :where(.secondary-button) { border-color: rgba(190, 160, 255, 0.75); background: rgba(30, 24, 64, 0.9); }
 .community-interested li { background: rgba(30, 24, 64, 0.7); }
 .community-interested a:hover { color: var(--cyan); }
 .detail-hero h1 { color: var(--text); font-weight: 800; overflow-wrap: anywhere; }
