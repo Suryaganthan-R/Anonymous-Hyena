@@ -901,6 +901,19 @@ button:disabled:hover {
   border-color: var(--magenta);
   box-shadow: 0 0 16px rgba(230, 76, 255, 0.35), inset 0 0 16px rgba(230, 76, 255, 0.16);
 }
+/* The animated backdrop is dimmed and the summary sits on a solid panel, so it stays readable. */
+.network-canvas:has(~ .detail-page) { opacity: 0.35; }
+.detail-hero {
+  padding: 24px 26px;
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--magenta);
+  border-radius: 6px;
+  background: rgba(11, 11, 26, 0.95);
+}
+.detail-hero p { color: var(--text); }
+.community-panel h3 { color: var(--text); font-weight: 800; }
+.community-interested li { background: rgba(30, 24, 64, 0.7); }
+.community-interested a:hover { color: var(--cyan); }
 .detail-hero h1 { color: var(--text); font-weight: 800; overflow-wrap: anywhere; }
 .detail-list > div { border-bottom-color: var(--line); }
 .detail-list dt { font-family: var(--font-mono); }

@@ -512,7 +512,15 @@ button.text-link:hover { background: var(--yellow); }
 
 /* ---------- Project detail ---------- */
 
-.detail-hero { border-bottom: var(--line); }
+.detail-hero {
+  padding: 24px 26px;
+  border: var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: var(--shadow);
+}
+.community-panel h3 { color: var(--ink); }
+.community-interested li { border: 2px solid var(--ink); }
 .detail-hero h1 { color: var(--ink); overflow-wrap: anywhere; }
 .detail-hero p { color: var(--ink); }
 

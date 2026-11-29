@@ -29,6 +29,8 @@ Only signed-in users can see projects. Each project page draws the commit histor
 
 Signed-in users can submit public GitHub repositories owned by their connected GitHub account. Submissions remain private to staff while pending and are listed to signed-in users only after approval. Review notes on approvals or rejections are delivered to the submitter in the navbar notifications. Staff can hide or restore approved projects without deleting them, or permanently delete an approved project.
 
+Signed-in users can like a project and register interest in contributing with their name, email and GitHub profile link. Those details are sent only to the project's submitter, who gets a navbar notification and sees the list on the project page. Users can withdraw their interest.
+
 Signed-in users can edit their display name, contact email, and profile bio. The verified Google sign-in email is read-only.
 
 User roles and submissions persist in SQLite at `server/data/anonymous-hyena.sqlite`; this file is excluded from Git. Back up that file when deploying with persistent storage. The server uses Node's built-in `node:sqlite` module and requires Node.js 22.5 or newer.

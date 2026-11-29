@@ -15,6 +15,7 @@ import ContributionDialog from './ContributionDialog'
 import CookieCard from './CookieCard'
 import GitHubButton from './GitHubButton'
 import ProfileDialog from './ProfileDialog'
+import ProjectCommunity from './ProjectCommunity'
 import SignOutDialog from './SignOutDialog'
 import CyberBackground from './CyberBackground'
 import NeoBackground from './NeoBackground'
@@ -29,6 +30,9 @@ const scrollToSection = (event, sectionId) => {
   window.history.replaceState(null, '', window.location.pathname)
   document.getElementById(sectionId)?.scrollIntoView({ behavior: 'smooth' })
 }
+
+// Summaries are shown as plain text, so Markdown bold markers are removed.
+const withPlainDescription = (project) => ({ ...project, description: project.description?.replace(/\*\*(?=\S)(.+?)(?<=\S)\*\*/g, '$1') })
 
 function NotificationCenter({ userId }) {
   const [notifications, setNotifications] = useState([])
@@ -76,7 +80,7 @@ function NotificationCenter({ userId }) {
   )
 }
 
-function ProjectDetails({ project, theme, onBack }) {
+function ProjectDetails({ project, theme, user, onBack }) {
   return (
     <main className="detail-page">
       <button type="button" className="secondary-button back-link" onClick={onBack}>← Back to projects</button>
@@ -92,14 +96,19 @@ function ProjectDetails({ project, theme, onBack }) {
             <span className="status-badge">{project.status || 'Published'}</span>
           </section>
           <section className="detail-grid detail-grid-history">
-            <div className="detail-panel">
-              <span className="mini-label">Repository metadata</span>
-              <dl className="detail-list">
-                <div><dt>Maintainer</dt><dd>{project.maintainer}</dd></div>
-                <div><dt>Default branch</dt><dd>{project.version}</dd></div>
-                {project.contributors > 0 && <div><dt>Contributors</dt><dd>{project.contributors}</dd></div>}
-                <div><dt>Updated</dt><dd>{new Date(project.updated).toLocaleDateString()}</dd></div>
-              </dl>
+            <div className="detail-side">
+              <div className="detail-side-inner">
+                <div className="detail-panel">
+                  <span className="mini-label">Repository metadata</span>
+                  <dl className="detail-list">
+                    <div><dt>Maintainer</dt><dd>{project.maintainer}</dd></div>
+                    <div><dt>Default branch</dt><dd>{project.version}</dd></div>
+                    {project.contributors > 0 && <div><dt>Contributors</dt><dd>{project.contributors}</dd></div>}
+                    <div><dt>Updated</dt><dd>{new Date(project.updated).toLocaleDateString()}</dd></div>
+                  </dl>
+                </div>
+                <ProjectCommunity key={project.id} projectId={project.id} user={user} />
+              </div>
             </div>
             <div className="detail-panel history-panel">
               <span className="mini-label">Commit history</span>
@@ -225,7 +234,7 @@ function App() {
     if (!user?.id) return undefined
     let cancelled = false
     requestJson('/api/projects')
-      .then((result) => { if (!cancelled) setApprovedProjects(Array.isArray(result.projects) ? result.projects : []) })
+      .then((result) => { if (!cancelled) setApprovedProjects(Array.isArray(result.projects) ? result.projects.map(withPlainDescription) : []) })
       .catch(() => { if (!cancelled) setApprovedProjects([]) })
     return () => {
       cancelled = true
@@ -299,7 +308,7 @@ function App() {
       <SideDecor />
       <Header theme={theme} onThemeChange={setTheme} user={user} authError={authError} onSignIn={signIn} onConnectGithub={connectGithub} onSignOut={requestSignOut} onContribute={() => setContributionOpen(true)} onProfile={() => setProfileOpen(true)} />
       {user && selectedProjectId && selectedProjectId !== 'project-discovery' ? (
-        <ProjectDetails project={selectedProject} theme={theme} onBack={closeProject} />
+        <ProjectDetails project={selectedProject} theme={theme} user={user} onBack={closeProject} />
       ) : (
         <main id="home">
           <section className="hero-section">

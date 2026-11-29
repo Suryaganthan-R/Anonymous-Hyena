@@ -61,6 +61,16 @@ const toNotification = (row) => row && ({
   readAt: row.read_at,
 })
 
+const toInterest = (row) => row && ({
+  userId: row.user_id,
+  name: row.name,
+  email: row.email,
+  githubUrl: row.github_url,
+  createdAt: row.created_at,
+})
+
+export const interestNotificationId = (submissionId, userId) => `interest:${submissionId}:${userId}`
+
 export class AppDatabase {
   constructor(filename = process.env.DATABASE_PATH || defaultDatabasePath) {
     const databasePath = filename === ':memory:' ? filename : resolve(filename)
@@ -118,6 +128,21 @@ export class AppDatabase {
         role TEXT NOT NULL CHECK (role IN ('user', 'manager', 'admin')),
         invited_by TEXT NOT NULL REFERENCES users(google_id),
         created_at TEXT NOT NULL
+      );
+      CREATE TABLE IF NOT EXISTS project_likes (
+        submission_id TEXT NOT NULL REFERENCES submissions(id) ON DELETE CASCADE,
+        user_id TEXT NOT NULL REFERENCES users(google_id) ON DELETE CASCADE,
+        created_at TEXT NOT NULL,
+        PRIMARY KEY (submission_id, user_id)
+      );
+      CREATE TABLE IF NOT EXISTS project_interests (
+        submission_id TEXT NOT NULL REFERENCES submissions(id) ON DELETE CASCADE,
+        user_id TEXT NOT NULL REFERENCES users(google_id) ON DELETE CASCADE,
+        name TEXT NOT NULL,
+        email TEXT NOT NULL,
+        github_url TEXT NOT NULL,
+        created_at TEXT NOT NULL,
+        PRIMARY KEY (submission_id, user_id)
       );
       CREATE INDEX IF NOT EXISTS submissions_status_created ON submissions(status, created_at DESC);
       CREATE INDEX IF NOT EXISTS submissions_submitter ON submissions(submitted_by, created_at DESC);
@@ -288,11 +313,52 @@ export class AppDatabase {
   }
 
   deleteSubmission(id) {
-    return this.connection.prepare('DELETE FROM submissions WHERE id = ? AND status = \'approved\'').run(id).changes > 0
+    const deleted = this.connection.prepare('DELETE FROM submissions WHERE id = ? AND status = \'approved\'').run(id).changes > 0
+    // Likes and interests cascade; the notifications about them do not.
+    if (deleted) this.connection.prepare("DELETE FROM notifications WHERE kind = 'project_interest' AND submission_id = ?").run(id)
+    return deleted
   }
 
-  createNotification({ userId, kind, message, submissionId }) {
-    const id = randomUUID()
+  getLikes(submissionId, userId) {
+    const row = this.connection.prepare('SELECT COUNT(*) AS likes, TOTAL(user_id = ?) AS liked FROM project_likes WHERE submission_id = ?')
+      .get(userId, submissionId)
+    return { likes: row.likes, liked: row.liked > 0 }
+  }
+
+  setLike(submissionId, userId, liked) {
+    if (liked) {
+      this.connection.prepare('INSERT OR IGNORE INTO project_likes (submission_id, user_id, created_at) VALUES (?, ?, ?)')
+        .run(submissionId, userId, new Date().toISOString())
+    } else {
+      this.connection.prepare('DELETE FROM project_likes WHERE submission_id = ? AND user_id = ?').run(submissionId, userId)
+    }
+    return this.getLikes(submissionId, userId)
+  }
+
+  getInterest(submissionId, userId) {
+    return toInterest(this.connection.prepare('SELECT * FROM project_interests WHERE submission_id = ? AND user_id = ?').get(submissionId, userId))
+  }
+
+  listInterests(submissionId) {
+    return this.connection.prepare('SELECT * FROM project_interests WHERE submission_id = ? ORDER BY created_at DESC, rowid DESC')
+      .all(submissionId).map(toInterest)
+  }
+
+  /** Returns false when this user has already registered interest in the project. */
+  createInterest({ submissionId, userId, name, email, githubUrl }) {
+    return this.connection.prepare(`
+      INSERT OR IGNORE INTO project_interests (submission_id, user_id, name, email, github_url, created_at)
+      VALUES (?, ?, ?, ?, ?, ?)
+    `).run(submissionId, userId, name, email, githubUrl, new Date().toISOString()).changes > 0
+  }
+
+  deleteInterest(submissionId, userId) {
+    const deleted = this.connection.prepare('DELETE FROM project_interests WHERE submission_id = ? AND user_id = ?').run(submissionId, userId).changes > 0
+    if (deleted) this.connection.prepare('DELETE FROM notifications WHERE id = ?').run(interestNotificationId(submissionId, userId))
+    return deleted
+  }
+
+  createNotification({ id = randomUUID(), userId, kind, message, submissionId }) {
     this.connection.prepare(`
       INSERT INTO notifications (id, user_id, kind, message, submission_id, created_at)
       VALUES (?, ?, ?, ?, ?, ?)
@@ -305,7 +371,7 @@ export class AppDatabase {
   }
 
   listNotifications(userId) {
-    return this.connection.prepare('SELECT * FROM notifications WHERE user_id = ? ORDER BY created_at DESC LIMIT 50')
+    return this.connection.prepare('SELECT * FROM notifications WHERE user_id = ? ORDER BY created_at DESC, rowid DESC LIMIT 50')
       .all(userId).map(toNotification)
   }
 
@@ -374,6 +440,12 @@ export class AppDatabase {
   deleteUser(googleId) {
     this.connection.exec('BEGIN IMMEDIATE')
     try {
+      // Project owners must not keep notifications naming a deleted user.
+      this.connection.prepare(`
+        DELETE FROM notifications WHERE id IN (
+          SELECT 'interest:' || submission_id || ':' || user_id FROM project_interests WHERE user_id = ?
+        )
+      `).run(googleId)
       this.connection.prepare('DELETE FROM user_invites WHERE invited_by = ?').run(googleId)
       this.connection.prepare('DELETE FROM submissions WHERE submitted_by = ?').run(googleId)
       this.connection.prepare('UPDATE submissions SET reviewer_id = NULL WHERE reviewer_id = ?').run(googleId)
