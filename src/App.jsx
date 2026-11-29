@@ -14,6 +14,7 @@ import ContributionDialog from './ContributionDialog'
 import CookieCard from './CookieCard'
 import GitHubButton from './GitHubButton'
 import ProfileDialog from './ProfileDialog'
+import SignOutDialog from './SignOutDialog'
 import CyberBackground from './CyberBackground'
 import NeoBackground from './NeoBackground'
 import ThemeSwitch from './ThemeSwitch'
@@ -151,7 +152,7 @@ function Header({ theme, onThemeChange, user, authError, onSignIn, onConnectGith
                 <span className="account-menu-identity">{user.name || user.email}</span>
                 <button type="button" onClick={(event) => { event.currentTarget.closest('details').open = false; onProfile() }}>Edit profile</button>
                 {isStaff && <a href="/admin">Staff workspace</a>}
-                <button type="button" onClick={onSignOut} aria-label={`Sign out ${user.name || user.email}`}>Sign out</button>
+                <button type="button" onClick={(event) => { const menu = event.currentTarget.closest('details'); menu.open = false; menu.querySelector('summary').focus(); onSignOut() }} aria-label={`Sign out ${user.name || user.email}`}>Sign out</button>
               </div>
             </details>
           </>
@@ -175,6 +176,7 @@ function App() {
   const [userLoading, setUserLoading] = useState(true)
   const [contributionOpen, setContributionOpen] = useState(false)
   const [profileOpen, setProfileOpen] = useState(false)
+  const [signOutOpen, setSignOutOpen] = useState(false)
 
   const searchParams = new URLSearchParams(window.location.search)
   const authProvider = searchParams.get('provider') === 'google' ? 'Google' : 'GitHub'
@@ -206,7 +208,10 @@ function App() {
   const signOut = async () => {
     await requestJson('/auth/logout', { method: 'POST' })
     setUser(null)
+    setSignOutOpen(false)
   }
+  const requestSignOut = () => setSignOutOpen(true)
+  const signOutDialog = signOutOpen && <SignOutDialog onConfirm={signOut} onCancel={() => setSignOutOpen(false)} />
 
   const projects = useMemo(() => [...projectCatalog, ...approvedProjects], [approvedProjects])
   const selectedProject = projects.find((project) => (project.id || project.name) === selectedProjectId)
@@ -247,9 +252,10 @@ function App() {
         user={user}
         loading={userLoading}
         onSignIn={() => window.location.assign('/auth/google?next=%2Fadmin')}
-        onSignOut={signOut}
+        onSignOut={requestSignOut}
         onUserUpdated={setUser}
       />
+      {signOutDialog}
       <CookieCard />
     </>
   }
@@ -260,7 +266,7 @@ function App() {
     <div className="page-shell">
       {theme === 'cyber' ? <CyberBackground /> : <NeoBackground />}
       <SideDecor />
-      <Header theme={theme} onThemeChange={setTheme} user={user} authError={authError} onSignIn={signIn} onConnectGithub={connectGithub} onSignOut={signOut} onContribute={() => setContributionOpen(true)} onProfile={() => setProfileOpen(true)} />
+      <Header theme={theme} onThemeChange={setTheme} user={user} authError={authError} onSignIn={signIn} onConnectGithub={connectGithub} onSignOut={requestSignOut} onContribute={() => setContributionOpen(true)} onProfile={() => setProfileOpen(true)} />
       {selectedProjectId && selectedProjectId !== 'project-discovery' ? (
         <ProjectDetails project={selectedProject} onBack={closeProject} />
       ) : (
@@ -293,6 +299,7 @@ function App() {
       <footer className="site-footer"><a href="/admin">Staff sign in</a><span>Anonymous Hyena</span></footer>
       {contributionOpen && <ContributionDialog user={user} onClose={() => setContributionOpen(false)} onSignIn={signIn} onConnectGithub={connectGithub} />}
       {profileOpen && user && <ProfileDialog user={user} onClose={() => setProfileOpen(false)} onSaved={setUser} />}
+      {signOutDialog}
       <CookieCard />
     </div>
   )
