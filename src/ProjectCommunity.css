@@ -1,0 +1,82 @@
+/* Layout of the community card. Colours come from the active theme. */
+
+.community-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+/* The padding keeps focus rings and shadows from being clipped when it scrolls. */
+.community-scroll {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-height: 0;
+  margin: -6px;
+  padding: 6px;
+  overflow-y: auto;
+}
+
+.community-scroll > * { flex: 0 0 auto; }
+.community-scroll > .hyena-like { align-self: flex-start; }
+
+.community-panel h3 { margin: 0; font-size: 1rem; }
+
+.community-form,
+.community-interested,
+.community-sent {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+}
+
+.community-form .form-field { gap: 4px; }
+.community-form .form-field input { padding: 0.55rem 0.7rem; }
+
+.community-note {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.8rem;
+  line-height: 1.5;
+}
+
+.community-interested ul,
+.community-sent ul {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  overflow-wrap: anywhere;
+}
+
+.community-sent { justify-items: start; }
+.community-sent ul { font-size: 0.86rem; }
+
+.community-interested li {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  padding: 9px 11px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  font-size: 0.8rem;
+}
+
+.community-interested li div { display: flex; justify-content: space-between; gap: 8px; min-width: 0; }
+
+/* Each entry stays three lines tall; the full value shows on hover. */
+.community-interested li strong,
+.community-interested li a {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.community-interested time { flex: 0 0 auto; color: var(--muted); }
+.community-interested a { color: inherit; text-underline-offset: 3px; }
+
+.project-pagination.community-pagination { gap: 10px; margin: 0; }
+.community-pagination button { padding: 0.4rem 0.8rem; }

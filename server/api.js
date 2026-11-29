@@ -1,12 +1,15 @@
 import { randomUUID } from 'node:crypto'
 import { createOrganizationRepository, GithubOrgError } from './githubOrg.js'
 import { getCommitHistory, GithubHistoryError, maxHistoryPage } from './githubHistory.js'
+import { interestNotificationId } from './database.js'
 
 const memberRoles = new Set(['user', 'manager', 'admin', 'superadmin'])
 const staffRoles = new Set(['manager', 'admin', 'superadmin'])
 const adminRoles = new Set(['admin', 'superadmin'])
 const submissionCategories = new Set(['Tool', 'Research', 'Framework', 'Other'])
 const assignableRoles = new Set(['user', 'manager', 'admin'])
+const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+const githubLoginPattern = /^[a-z\d](?:[a-z\d-]{0,38})$/i
 
 const send = (response, status, body, headers = {}) => {
   response.writeHead(status, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', ...headers })
@@ -77,6 +80,22 @@ const reviewProject = (project) => ({
   githubSyncedAt: project.githubSyncedAt,
 })
 
+// The user ID stays on the server.
+const publicInterest = ({ name, email, githubUrl, createdAt }) => ({ name, email, githubUrl, createdAt })
+
+/** A canonical profile link, or null when the value is not a GitHub profile. */
+const githubProfileUrl = (value) => {
+  try {
+    const url = new URL(value)
+    const segments = url.pathname.split('/').filter(Boolean)
+    const isProfile = url.protocol === 'https:' && ['github.com', 'www.github.com'].includes(url.hostname)
+      && segments.length === 1 && githubLoginPattern.test(segments[0])
+    return isProfile ? `https://github.com/${segments[0]}` : null
+  } catch {
+    return null
+  }
+}
+
 const currentUser = (cookies, sessions, database) => {
   const googleId = cookies.session && sessions.get(cookies.session)
   return googleId ? database.getUser(googleId) : null
@@ -126,6 +145,62 @@ export const handleApiRequest = async (request, response, cookies, sessions, dat
       if (cause instanceof GithubHistoryError) return send(response, cause.status, { error: cause.message })
       throw cause
     }
+  }
+
+  const communityMatch = pathname.match(/^\/api\/projects\/([^/]+)\/(community|like|interest)$/)
+  if (communityMatch) {
+    const [, projectId, resource] = communityMatch
+    const route = `${method} ${resource}`
+    if (!['GET community', 'PUT like', 'POST interest', 'DELETE interest'].includes(route)) {
+      return send(response, 404, { error: 'API route not found.' })
+    }
+    if (denied(response, user, memberRoles)) return true
+    const project = database.getSubmission(projectId)
+    if (!project || project.status !== 'approved' || project.hidden) return send(response, 404, { error: 'Project not found.' })
+    const isOwner = project.submitterId === user.id
+
+    if (route === 'GET community') {
+      const interest = database.getInterest(project.id, user.id)
+      return send(response, 200, {
+        ...database.getLikes(project.id, user.id),
+        isOwner,
+        interest: interest ? publicInterest(interest) : null,
+        // Contact details are only ever sent to the project owner.
+        ...(isOwner ? { interested: database.listInterests(project.id).map(publicInterest) } : {}),
+      })
+    }
+
+    if (route === 'PUT like') {
+      const body = await readJson(request)
+      if (typeof body.liked !== 'boolean') return send(response, 400, { error: 'Say whether the project is liked.' })
+      return send(response, 200, database.setLike(project.id, user.id, body.liked))
+    }
+
+    if (route === 'DELETE interest') {
+      return database.deleteInterest(project.id, user.id)
+        ? send(response, 200, { ok: true })
+        : send(response, 404, { error: 'You have not registered interest in this project.' })
+    }
+
+    if (isOwner) return send(response, 409, { error: 'This is your own project.' })
+    const body = await readJson(request)
+    const name = typeof body.name === 'string' ? body.name.trim() : ''
+    const email = typeof body.email === 'string' ? body.email.trim().toLowerCase() : ''
+    const githubUrl = githubProfileUrl(typeof body.githubUrl === 'string' ? body.githubUrl.trim() : '')
+    if (!name || name.length > 80) return send(response, 400, { error: 'Name is required and must be 80 characters or fewer.' })
+    if (!emailPattern.test(email) || email.length > 254) return send(response, 400, { error: 'Enter a valid email address.' })
+    if (!githubUrl) return send(response, 400, { error: 'Enter your GitHub profile link, such as https://github.com/username.' })
+    if (!database.createInterest({ submissionId: project.id, userId: user.id, name, email, githubUrl })) {
+      return send(response, 409, { error: 'You have already registered interest in this project.' })
+    }
+    database.createNotification({
+      id: interestNotificationId(project.id, user.id),
+      userId: project.submitterId,
+      kind: 'project_interest',
+      message: `${name} is interested in contributing to "${project.name}". Open the project to see their details.`,
+      submissionId: project.id,
+    })
+    return send(response, 201, { interest: publicInterest(database.getInterest(project.id, user.id)) })
   }
 
   if (method === 'GET' && pathname === '/api/notifications') {

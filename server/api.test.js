@@ -454,3 +454,103 @@ test('history failures are reported and not cached', async () => {
   assert.equal(empty.status, 200)
   assert.deepEqual(empty.body, { commits: [], hasMore: false })
 })
+
+const interestForm = { name: 'Manager', email: 'Manager@Example.com', githubUrl: 'https://github.com/manager-dev/' }
+const community = (session, id = 'organization-project') => callApi({ path: `/api/projects/${id}/community`, session })
+const like = (session, liked) => callApi({ method: 'PUT', path: '/api/projects/organization-project/like', session, body: { liked } })
+const showInterest = (session, body = interestForm) => callApi({ method: 'POST', path: '/api/projects/organization-project/interest', session, body })
+const withdraw = (session) => callApi({ method: 'DELETE', path: '/api/projects/organization-project/interest', session })
+
+test('each user can like a project once and take the like back', async () => {
+  createApprovedProject()
+  assert.deepEqual((await like('manager-session', true)).body, { likes: 1, liked: true })
+  assert.deepEqual((await like('manager-session', true)).body, { likes: 1, liked: true })
+  assert.deepEqual((await like('admin-session', true)).body, { likes: 2, liked: true })
+  assert.deepEqual((await like('manager-session', false)).body, { likes: 1, liked: false })
+  assert.equal((await community('manager-session')).body.liked, false)
+  assert.equal((await like('manager-session', 'yes')).status, 400)
+})
+
+test('only the project owner receives interested people and their contact details', async () => {
+  createApprovedProject()
+  const created = await showInterest('manager-session')
+  assert.equal(created.status, 201)
+  assert.equal(created.body.interest.email, 'manager@example.com')
+  assert.equal(created.body.interest.githubUrl, 'https://github.com/manager-dev')
+
+  const owner = await community('user-session')
+  assert.equal(owner.body.isOwner, true)
+  assert.equal(owner.body.interested.length, 1)
+  assert.equal('userId' in owner.body.interested[0], false)
+
+  for (const session of ['manager-session', 'admin-session', 'super-session']) {
+    const other = await community(session)
+    assert.equal(other.body.isOwner, false)
+    assert.equal('interested' in other.body, false)
+  }
+  assert.equal((await community('admin-session')).body.interest, null)
+
+  const notices = await callApi({ path: '/api/notifications', session: 'user-session' })
+  assert.equal(notices.body.notifications.length, 1)
+  assert.match(notices.body.notifications[0].message, /Manager is interested in contributing to "scanner"/)
+})
+
+test('interest is registered once, can be withdrawn, and never piles up notifications', async () => {
+  createApprovedProject()
+  const countNotices = async () => (await callApi({ path: '/api/notifications', session: 'user-session' })).body.notifications.length
+  await showInterest('manager-session')
+  assert.equal((await showInterest('manager-session')).status, 409)
+  assert.equal(await countNotices(), 1)
+  assert.equal((await withdraw('manager-session')).status, 200)
+  assert.equal((await withdraw('manager-session')).status, 404)
+  assert.equal(await countNotices(), 0)
+  assert.equal((await community('user-session')).body.interested.length, 0)
+  assert.equal((await showInterest('manager-session')).status, 201)
+  assert.equal(await countNotices(), 1)
+})
+
+test('interest needs valid details and cannot come from the owner', async () => {
+  createApprovedProject()
+  assert.equal((await showInterest('user-session')).status, 409)
+  for (const invalid of [
+    { name: ' ' },
+    { name: 'x'.repeat(81) },
+    { email: 'not-an-email' },
+    { githubUrl: '' },
+    { githubUrl: 'javascript:alert(1)' },
+    { githubUrl: 'https://example.com/manager' },
+    { githubUrl: 'https://github.com/manager/repository' },
+  ]) {
+    assert.equal((await showInterest('manager-session', { ...interestForm, ...invalid })).status, 400, JSON.stringify(invalid))
+  }
+  assert.equal((await community('user-session')).body.interested.length, 0)
+})
+
+test('likes and interest are limited to signed-in users and visible projects', async () => {
+  createApprovedProject()
+  assert.equal((await community()).status, 401)
+  assert.equal((await like(undefined, true)).status, 401)
+  assert.equal((await showInterest()).status, 401)
+  assert.equal((await community('manager-session', 'missing')).status, 404)
+  database.setSubmissionHidden('organization-project', true)
+  assert.equal((await community('manager-session')).status, 404)
+  assert.equal((await showInterest('manager-session')).status, 404)
+})
+
+test('deleting a user or a project removes the related likes, interest and notifications', async () => {
+  createApprovedProject()
+  await like('manager-session', true)
+  await showInterest('manager-session')
+  database.deleteUser('manager-id')
+  assert.equal((await community('user-session')).body.likes, 0)
+  assert.equal((await community('user-session')).body.interested.length, 0)
+  assert.equal(database.listNotifications('user-id').length, 0)
+
+  await like('admin-session', true)
+  await showInterest('admin-session')
+  assert.equal(database.deleteSubmission('organization-project'), true)
+  assert.equal(database.listInterests('organization-project').length, 0)
+  assert.equal(database.getLikes('organization-project', 'admin-id').likes, 0)
+  assert.equal(database.listNotifications('user-id').length, 0)
+})
+

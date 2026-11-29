@@ -146,11 +146,29 @@
   text-align: center;
 }
 
+.detail-side,
+.detail-side-inner {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  min-width: 0;
+}
+
 @media (min-width: 761px) {
   .detail-grid.detail-grid-history {
-    grid-template-columns: minmax(230px, 0.55fr) minmax(0, 1.45fr);
-    align-items: start;
+    grid-template-columns: minmax(260px, 0.55fr) minmax(0, 1.45fr);
+    align-items: stretch;
   }
+
+  /*
+   * The history panel alone sets the row height. The cards beside it are taken
+   * out of the flow, so the community card fills what is left and scrolls
+   * instead of growing past it.
+   */
+  .detail-grid-history .history-panel { min-height: 760px; }
+  .detail-side { position: relative; }
+  .detail-side-inner { position: absolute; inset: 0; }
+  .detail-side-inner .community-panel { flex: 1; min-height: 0; }
 }
 
 /* The sign-in prompt shown to visitors in place of the projects. */
