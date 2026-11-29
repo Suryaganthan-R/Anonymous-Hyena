@@ -53,6 +53,11 @@ summary:focus-visible {
 
 .network-canvas { opacity: 0.9; }
 
+/* Markup used only by the Neobrutalism theme. */
+.mark-core,
+.bell-glyph,
+.emblem-ring { display: none; }
+
 .icon {
   flex: 0 0 auto;
   width: 1.25em;

@@ -1,4 +1,4 @@
-/* Decorative vector art and icons for the cyber theme. All purely presentational. */
+/* Decorative vector art and icons. All purely presentational. */
 
 const Icon = ({ children, className = '', ...props }) => (
   <svg className={`icon ${className}`} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false" {...props}>
@@ -6,11 +6,16 @@ const Icon = ({ children, className = '', ...props }) => (
   </svg>
 )
 
-export const HyenaMark = () => (
+const HyenaMark = () => (
   <Icon className="hyena-mark" viewBox="0 0 48 48" strokeWidth="1.7">
     <path d="M7 4l11 10 6-3 6 3L41 4l1 17-4 7 1 7-8 3-7 8-7-8-8-3 1-7-4-7z" />
     <path d="M10 10l2 10M38 10l-2 10M13 23l8 4M35 23l-8 4M21 27l3 7 3-7M19 36l5-2 5 2M24 15v6" />
   </Icon>
+)
+
+/* Holds both themes' logos; each stylesheet hides the one it does not use. */
+export const BrandMark = () => (
+  <div className="brand-mark" aria-hidden="true"><HyenaMark /><span className="mark-core" /></div>
 )
 
 export const GitHubIcon = () => (

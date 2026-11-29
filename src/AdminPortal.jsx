@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import ProfileDialog from './ProfileDialog'
-import { HyenaMark } from './CyberArt'
+import { BrandMark } from './CyberArt'
+import ThemeSwitch from './ThemeSwitch'
 import { requestJson } from './api'
 
 const staffRoles = new Set(['manager', 'admin', 'superadmin'])
@@ -63,7 +64,7 @@ function AdminSubmission({ submission, onReview, onToggleHidden, onToggleFeature
   )
 }
 
-function AdminPortal({ user, loading, onSignIn, onSignOut, onUserUpdated }) {
+function AdminPortal({ theme, onThemeChange, user, loading, onSignIn, onSignOut, onUserUpdated }) {
   const [tab, setTab] = useState('submissions')
   const [filter, setFilter] = useState('pending')
   const [submissions, setSubmissions] = useState([])
@@ -235,10 +236,11 @@ function AdminPortal({ user, loading, onSignIn, onSignOut, onUserUpdated }) {
     <div className="admin-shell">
       <header className="admin-topbar">
         <a className="brand-wrap admin-brand" href="/" aria-label="Anonymous Hyena home">
-          <div className="brand-mark" aria-hidden="true"><HyenaMark /></div>
+          <BrandMark />
           <div className="brand-copy"><span className="brand-name">ANONYMOUS HYENA</span><span className="brand-tag">Staff workspace</span></div>
         </a>
         <div className="admin-top-actions">
+          <ThemeSwitch theme={theme} onChange={onThemeChange} />
           <a className="text-link" href="/">Public site</a>
           {user && <button type="button" className="ghost-button" onClick={() => setProfileOpen(true)}>Profile</button>}
           {user && <button type="button" className="ghost-button" onClick={onSignOut}>Sign out</button>}
