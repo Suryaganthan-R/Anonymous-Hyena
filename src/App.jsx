@@ -8,14 +8,16 @@ import '@fontsource/jetbrains-mono/latin-400.css'
 import '@fontsource/jetbrains-mono/latin-700.css'
 import './App.css'
 import './Workflow.css'
+import './Features.css'
 import { navItems, stats, projectCategories, projectCatalog } from './data/siteData'
 import AdminPortal from './AdminPortal'
-import CommitGraph from './CommitGraph'
 import ContributionDialog from './ContributionDialog'
 import CookieCard from './CookieCard'
 import GitHubButton from './GitHubButton'
+import MyProjects from './MyProjects'
 import ProfileDialog from './ProfileDialog'
-import ProjectCommunity from './ProjectCommunity'
+import ProfilePage from './ProfilePage'
+import ProjectPage from './ProjectPage'
 import SignOutDialog from './SignOutDialog'
 import CyberBackground from './CyberBackground'
 import NeoBackground from './NeoBackground'
@@ -23,18 +25,29 @@ import ThemeSwitch from './ThemeSwitch'
 import { useTheme } from './useTheme'
 import { BellIcon, BrandMark, CodeIcon, EmblemHud, GoogleIcon, LayersIcon, RocketIcon, SideDecor, WifiIcon, WorldMap } from './CyberArt'
 import { requestJson } from './api'
+import TagList from './TagList'
+import { plainText } from './plainText'
+import { filterProjects, helpSkillOptions, trendingProjects } from './projectList'
+import { myProjectsHref, parseRoute, profileHref, projectHref } from './routes'
+import { paginate } from './submissionList'
+import { saveReturnRoute, setAddress, takeReturnRoute, useRoute } from './useRoute'
 import hyenaImage from '../hyena.webp'
+
+// Waits for the main page to be drawn when arriving from another page.
+const scrollWhenDrawn = (sectionId) => requestAnimationFrame(() => requestAnimationFrame(() => document.getElementById(sectionId)?.scrollIntoView({ behavior: 'smooth' })))
 
 const scrollToSection = (event, sectionId) => {
   event.preventDefault()
-  window.history.replaceState(null, '', window.location.pathname)
-  document.getElementById(sectionId)?.scrollIntoView({ behavior: 'smooth' })
+  setAddress(window.location.pathname, { replace: parseRoute(window.location.hash).page === 'home' })
+  scrollWhenDrawn(sectionId)
 }
 
-// Summaries are shown as plain text, so Markdown bold markers are removed.
-const withPlainDescription = (project) => ({ ...project, description: project.description?.replace(/\*\*(?=\S)(.+?)(?<=\S)\*\*/g, '$1') })
+const withPlainDescription = (project) => ({ ...project, description: plainText(project.description) })
 
-function NotificationCenter({ userId }) {
+const fetchProjects = () => requestJson('/api/projects')
+  .then((result) => Array.isArray(result.projects) ? result.projects.map(withPlainDescription) : [])
+
+function NotificationCenter({ userId, onOpen }) {
   const [notifications, setNotifications] = useState([])
   const [open, setOpen] = useState(false)
 
@@ -73,54 +86,24 @@ function NotificationCenter({ userId }) {
       {open && <section className="notification-popover" aria-label="Notifications">
         <div className="notification-heading"><strong>Notifications</strong><button type="button" onClick={() => setOpen(false)} aria-label="Close notifications">×</button></div>
         {notifications.length ? <ul>{notifications.map((notification) => <li key={notification.id} className={notification.readAt ? '' : 'is-unread'}>
-          <p>{notification.message}</p><time dateTime={notification.createdAt}>{new Date(notification.createdAt).toLocaleString()}</time>
+          <button type="button" className="notification-item" onClick={() => { setOpen(false); onOpen(notification) }}>
+            <span>{notification.message}</span><time dateTime={notification.createdAt}>{new Date(notification.createdAt).toLocaleString()}</time>
+          </button>
         </li>)}</ul> : <p className="notification-empty">You’re all caught up.</p>}
       </section>}
     </div>
   )
 }
 
-function ProjectDetails({ project, theme, user, onBack }) {
+function ProjectDetails({ project, loading, theme, user, visit, onBack }) {
   return (
     <main className="detail-page">
       <button type="button" className="secondary-button back-link" onClick={onBack}>← Back to projects</button>
-      {project ? (
-        <>
-          <section className="detail-hero">
-            <div>
-              <span className="section-kicker">{project.category}</span>
-              <h1>{project.name}</h1>
-              <p>{project.description}</p>
-              {project.repoUrl && <a className="primary-button repo-link" href={project.repoUrl} target="_blank" rel="noreferrer">View GitHub repository ↗</a>}
-            </div>
-            <span className="status-badge">{project.status || 'Published'}</span>
-          </section>
-          <section className="detail-grid detail-grid-history">
-            <div className="detail-side">
-              <div className="detail-side-inner">
-                <div className="detail-panel">
-                  <span className="mini-label">Repository metadata</span>
-                  <dl className="detail-list">
-                    <div><dt>Maintainer</dt><dd>{project.maintainer}</dd></div>
-                    <div><dt>Default branch</dt><dd>{project.version}</dd></div>
-                    {project.contributors > 0 && <div><dt>Contributors</dt><dd>{project.contributors}</dd></div>}
-                    <div><dt>Updated</dt><dd>{new Date(project.updated).toLocaleDateString()}</dd></div>
-                  </dl>
-                </div>
-                <ProjectCommunity key={project.id} projectId={project.id} user={user} />
-              </div>
-            </div>
-            <div className="detail-panel history-panel">
-              <span className="mini-label">Commit history</span>
-              <CommitGraph key={project.id} projectId={project.id} branch={project.version} theme={theme} />
-            </div>
-          </section>
-        </>
-      ) : (
+      {project ? <ProjectPage key={project.id} project={project} theme={theme} user={user} visit={visit} /> : (
         <section className="detail-empty empty-state-card">
           <span className="section-kicker">PROJECT DETAILS</span>
-          <h1>No project selected</h1>
-          <p>Project details will appear here when a connected repository is selected.</p>
+          <h1>{loading ? 'Loading project…' : 'Project not available'}</h1>
+          {!loading && <p>It may have been withdrawn or hidden, or the link is incorrect.</p>}
         </section>
       )}
     </main>
@@ -144,7 +127,7 @@ function ProjectGate({ checking, onSignIn }) {
   )
 }
 
-function Header({ theme, onThemeChange, user, authError, onSignIn, onConnectGithub, onSignOut, onContribute, onProfile }) {
+function Header({ theme, onThemeChange, user, authError, onSignIn, onConnectGithub, onSignOut, onContribute, onProfile, onOpenNotification }) {
   const isStaff = ['manager', 'admin', 'superadmin'].includes(user?.role)
   const [dismissedAuthError, setDismissedAuthError] = useState('')
 
@@ -172,11 +155,13 @@ function Header({ theme, onThemeChange, user, authError, onSignIn, onConnectGith
         {user ? (
           <>
             <GitHubButton connected={Boolean(user.github)} onClick={user.github ? onSignOut : onConnectGithub} />
-            <NotificationCenter key={user.id} userId={user.id} />
+            <NotificationCenter key={user.id} userId={user.id} onOpen={onOpenNotification} />
             <details className="account-menu">
               <summary className="ghost-button">Account</summary>
               <div className="account-menu-popover">
                 <span className="account-menu-identity">{user.name || user.email}</span>
+                <a href={myProjectsHref} onClick={(event) => { event.currentTarget.closest('details').open = false }}>My projects</a>
+                <a href={profileHref(user.publicId)} onClick={(event) => { event.currentTarget.closest('details').open = false }}>My profile</a>
                 <button type="button" onClick={(event) => { event.currentTarget.closest('details').open = false; onProfile() }}>Edit profile</button>
                 {isStaff && <a href="/admin">Staff workspace</a>}
                 <button type="button" onClick={(event) => { const menu = event.currentTarget.closest('details'); menu.open = false; menu.querySelector('summary').focus(); onSignOut() }} aria-label={`Sign out ${user.name || user.email}`}>Sign out</button>
@@ -197,8 +182,12 @@ function App() {
   const [searchQuery, setSearchQuery] = useState('')
   const [sortBy, setSortBy] = useState('recent')
   const [projectPage, setProjectPage] = useState(1)
-  const [selectedProjectId, setSelectedProjectId] = useState('')
-  const [approvedProjects, setApprovedProjects] = useState([])
+  const [helpFilter, setHelpFilter] = useState('')
+  const route = useRoute()
+  const [loaded, setLoaded] = useState({ userId: null, projects: [] })
+  // Bumped to reload a page that is already open, such as from a notification.
+  const [visit, setVisit] = useState(0)
+  const [dialogsClosed, setDialogsClosed] = useState(0)
   const [user, setUser] = useState(null)
   const [userLoading, setUserLoading] = useState(true)
   const [contributionOpen, setContributionOpen] = useState(false)
@@ -225,62 +214,71 @@ function App() {
     .finally(() => setUserLoading(false))
 
   useEffect(() => {
-    if (window.location.hash || window.location.search) window.history.replaceState(null, '', window.location.pathname)
+    const params = new URLSearchParams(window.location.search)
+    const returned = params.has('auth') ? takeReturnRoute() : ''
+    const route = window.location.hash.startsWith('#/') ? window.location.hash
+      : ['success', 'github_connected'].includes(params.get('auth')) ? returned : ''
+    if (window.location.hash || window.location.search) setAddress(window.location.pathname + route, { replace: true })
     refreshUser()
   }, [])
 
-  // Projects are only available to signed-in users, and are dropped on sign-out.
+  useEffect(() => {
+    if (route.page !== 'home') window.scrollTo(0, 0)
+  }, [route.page, route.id])
+
+  // Projects are only available to signed-in users. They are read again on each page change.
   useEffect(() => {
     if (!user?.id) return undefined
     let cancelled = false
-    requestJson('/api/projects')
-      .then((result) => { if (!cancelled) setApprovedProjects(Array.isArray(result.projects) ? result.projects.map(withPlainDescription) : []) })
-      .catch(() => { if (!cancelled) setApprovedProjects([]) })
-    return () => {
-      cancelled = true
-      setApprovedProjects([])
-    }
-  }, [user?.id])
+    fetchProjects()
+      .then((projects) => { if (!cancelled) setLoaded({ userId: user.id, projects }) })
+      .catch(() => { if (!cancelled) setLoaded((current) => current.userId === user.id ? current : { userId: user.id, projects: [] }) })
+    return () => { cancelled = true }
+  }, [user?.id, route.page, route.id])
 
-  const signIn = () => window.location.assign('/auth/google')
-  const connectGithub = () => window.location.assign('/auth/github/connect')
+  const signIn = () => { saveReturnRoute(); window.location.assign('/auth/google') }
+  const connectGithub = () => { saveReturnRoute(); window.location.assign('/auth/github/connect') }
   const signOut = async () => {
     await requestJson('/auth/logout', { method: 'POST' })
     setUser(null)
-    setSelectedProjectId('')
+    setLoaded({ userId: null, projects: [] })
+    if (!isAdminRoute) setAddress(window.location.pathname)
     setSignOutOpen(false)
   }
   const requestSignOut = () => setSignOutOpen(true)
   const signOutDialog = signOutOpen && <SignOutDialog onConfirm={signOut} onCancel={() => setSignOutOpen(false)} />
 
+  const approvedProjects = useMemo(() => user && loaded.userId === user.id ? loaded.projects : [], [user, loaded])
+  const projectsLoading = Boolean(user) && loaded.userId !== user.id
   const projects = useMemo(() => [...projectCatalog, ...approvedProjects], [approvedProjects])
-  const selectedProject = projects.find((project) => (project.id || project.name) === selectedProjectId)
-  const openProject = (project) => {
-    const projectId = project.id || project.name
-    setSelectedProjectId(projectId)
+  const selectedProject = projects.find((project) => (project.id || project.name) === route.id)
+  const closePage = () => {
+    setAddress(window.location.pathname)
+    scrollWhenDrawn('project-discovery')
   }
-  const closeProject = () => {
-    window.history.replaceState(null, '', window.location.pathname)
-    setSelectedProjectId('')
-    requestAnimationFrame(() => requestAnimationFrame(() => document.getElementById('project-discovery')?.scrollIntoView({ behavior: 'smooth' })))
+  const openNotification = async (notification) => {
+    // Staff alerts about edited projects are handled in the staff workspace.
+    if (notification.kind === 'project_edited') return window.location.assign('/admin')
+    if (!notification.submissionId) return undefined
+    const latest = await fetchProjects().catch(() => null)
+    if (latest) setLoaded({ userId: user.id, projects: latest })
+    const published = (latest || approvedProjects).some((project) => project.id === notification.submissionId)
+    const aboutOwnProject = ['project_review', 'project_interest'].includes(notification.kind)
+    setVisit((value) => value + 1)
+    window.location.hash = !published && aboutOwnProject ? myProjectsHref : projectHref(notification.submissionId)
+    return undefined
   }
   const categories = ['All', ...new Set([...projectCategories, ...approvedProjects.map((project) => project.category)])]
+  const skillOptions = useMemo(() => helpSkillOptions(projects), [projects])
+  // A chosen skill can disappear when projects change.
+  const help = helpFilter === 'any' || skillOptions.some((option) => option.value === helpFilter) ? helpFilter : ''
 
-  const allFilteredProjects = useMemo(() => {
-    const query = searchQuery.trim().toLowerCase()
-    const results = projects.filter((project) => {
-      const matchesCategory = selectedCategory === 'All' || project.category === selectedCategory
-      const searchable = `${project.name} ${project.category} ${project.description} ${project.maintainer}`.toLowerCase()
-      return matchesCategory && (!query || searchable.includes(query))
-    })
-    return [...results].sort((a, b) => {
-      if (sortBy === 'name') return a.name.localeCompare(b.name)
-      return new Date(b.updated) - new Date(a.updated)
-    })
-  }, [projects, searchQuery, selectedCategory, sortBy])
-  const projectPageSize = 4
-  const projectPageCount = Math.ceil(allFilteredProjects.length / projectPageSize)
-  const filteredProjects = allFilteredProjects.slice((projectPage - 1) * projectPageSize, projectPage * projectPageSize)
+  const allFilteredProjects = useMemo(
+    () => filterProjects(projects, { query: searchQuery, category: selectedCategory, help, sortBy }),
+    [projects, searchQuery, selectedCategory, help, sortBy],
+  )
+  const { items: filteredProjects, page: currentPage, pageCount: projectPageCount } = paginate(allFilteredProjects, projectPage, 4)
+  const trending = useMemo(() => trendingProjects(approvedProjects), [approvedProjects])
 
   if (isAdminRoute) {
     return <>
@@ -305,9 +303,21 @@ function App() {
     <div className="page-shell">
       {theme === 'cyber' ? <CyberBackground /> : <NeoBackground />}
       <SideDecor />
-      <Header theme={theme} onThemeChange={setTheme} user={user} authError={authError} onSignIn={signIn} onConnectGithub={connectGithub} onSignOut={requestSignOut} onContribute={() => setContributionOpen(true)} onProfile={() => setProfileOpen(true)} />
-      {user && selectedProjectId && selectedProjectId !== 'project-discovery' ? (
-        <ProjectDetails project={selectedProject} theme={theme} user={user} onBack={closeProject} />
+      <Header theme={theme} onThemeChange={setTheme} user={user} authError={authError} onSignIn={signIn} onConnectGithub={connectGithub} onSignOut={requestSignOut} onContribute={() => setContributionOpen(true)} onProfile={() => setProfileOpen(true)} onOpenNotification={openNotification} />
+      {route.page !== 'home' && !user ? (
+        <main className="detail-page"><ProjectGate checking={userLoading} onSignIn={signIn} /></main>
+      ) : route.page === 'project' ? (
+        <ProjectDetails project={selectedProject} loading={projectsLoading} theme={theme} user={user} visit={visit} onBack={closePage} />
+      ) : route.page === 'my-projects' ? (
+        <main className="detail-page">
+          <button type="button" className="secondary-button back-link" onClick={closePage}>← Back to projects</button>
+          <MyProjects key={`${visit}:${dialogsClosed}`} onContribute={() => setContributionOpen(true)} />
+        </main>
+      ) : route.page === 'profile' ? (
+        <main className="detail-page">
+          <button type="button" className="secondary-button back-link" onClick={closePage}>← Back to projects</button>
+          <ProfilePage key={route.id} personId={route.id} version={JSON.stringify([user.name, user.bio, user.skills, user.github?.login])} onEdit={() => setProfileOpen(true)} />
+        </main>
       ) : (
         <main id="home">
           <section className="hero-section">
@@ -326,18 +336,25 @@ function App() {
           </section>
 
           {user ? <>
-            <section className="section-block showcase-block"><div className="section-header split"><div><span className="section-kicker">PROJECT SHOWCASE</span><h2>Cybersecurity tools built for the next student generation.</h2></div><a href="#project-discovery" onClick={(event) => scrollToSection(event, 'project-discovery')} className="text-link">Browse all projects</a></div>{highlights.length ? <div className="project-grid">{highlights.map((project) => <article key={project.id || project.name} className="project-card"><div className="card-top"><div className="project-icon"><span /></div><span className="status-badge">{project.status || 'Published'}</span></div><div className="project-meta"><h3>{project.name}</h3><p>{project.description}</p></div><div className="card-tags"><span>{project.category}</span><span>{project.version}</span></div><div className="card-details"><span>{project.maintainer}</span><span>{project.updated}</span></div><button type="button" className="card-button" onClick={() => openProject(project)}>View project →</button></article>)}</div> : <div className="empty-state-card">Community projects appear here after review and approval.</div>}</section>
+            <section className="section-block showcase-block"><div className="section-header split"><div><span className="section-kicker">PROJECT SHOWCASE</span><h2>Cybersecurity tools built for the next student generation.</h2></div><a href="#project-discovery" onClick={(event) => scrollToSection(event, 'project-discovery')} className="text-link">Browse all projects</a></div>{highlights.length ? <div className="project-grid">{highlights.map((project) => <article key={project.id || project.name} className="project-card"><div className="card-top"><div className="project-icon"><span /></div><span className="status-badge">{project.status || 'Published'}</span></div><div className="project-meta"><h3>{project.name}</h3><p>{project.description}</p></div><div className="card-tags"><span>{project.category}</span><span>{project.version}</span></div><div className="card-details"><span>{project.maintainer}</span><span>{project.updated}</span></div><a className="card-button" href={projectHref(project.id || project.name)}>View project →</a></article>)}</div> : <div className="empty-state-card">Community projects appear here after review and approval.</div>}</section>
+
+            {trending.length > 0 && <section className="section-block trending-block"><div className="section-header"><span className="section-kicker">TRENDING</span><h2>Popular in the last two weeks.</h2></div><div className="project-grid">{trending.map((project) => <article key={project.id} className="project-card"><div className="project-meta"><h3>{project.name}</h3><p>{project.description}</p></div><div className="card-tags"><span>{project.category}</span><span>♥ {project.likes}</span></div><TagList tags={project.helpSkills} label="Skills wanted" limit={3} /><a className="card-button" href={projectHref(project.id)}>View project →</a></article>)}</div></section>}
 
             <section id="project-discovery" className="section-block discovery-panel"><div className="section-header split"><div><span className="section-kicker">EXPLORE PROJECTS</span><h2>Project discovery for student-driven research and operations.</h2></div><div className="result-pill">{allFilteredProjects.length} projects</div></div><div className="project-toolbar"><label className="search-field" htmlFor="project-search"><span className="sr-only">Search projects</span><input id="project-search" type="search" value={searchQuery} onChange={(event) => { setSearchQuery(event.target.value); setProjectPage(1) }} placeholder="Search projects, categories, or teams" /></label><label className="sort-field" htmlFor="project-sort"><span>Sort</span><select id="project-sort" value={sortBy} onChange={(event) => { setSortBy(event.target.value); setProjectPage(1) }}>
           <option value="recent">Most recent</option>
+          <option value="likes">Most liked</option>
           <option value="name">Alphabetical</option>
-        </select></label></div><div className="filter-list showcase-filters">{categories.map((category) => <button key={category} type="button" className={`filter-chip ${selectedCategory === category ? 'is-active' : ''}`} onClick={() => { setSelectedCategory(category); setProjectPage(1) }}>{category}</button>)}</div>{filteredProjects.length ? <div className="catalog-grid">{filteredProjects.map((project, index) => <article key={project.id || project.name} className={`catalog-card accent-${project.accent || (index % 2 ? 'cyan' : 'violet')}`}><div className="catalog-header"><div className="project-icon small"><span /></div><span className="status-badge">{project.status || 'Published'}</span></div><div className="catalog-main"><div className="catalog-row"><span className="mini-label">{project.category}</span><span className="version-pill">{project.version}</span></div><h3>{project.name}</h3><p>{project.description}</p></div><div className="catalog-meta"><span>{project.maintainer}</span><span>{project.contributors || 0} contributors</span></div><div className="catalog-footer"><span>{new Date(project.updated).toLocaleDateString()}</span><button type="button" className="card-button" onClick={() => openProject(project)}>View project</button></div></article>)}</div> : <div className="empty-state-card">No projects have been published yet. Share a public GitHub project for review.</div>}</section>
-            {projectPageCount > 1 && <nav className="project-pagination" aria-label="Project pages"><button type="button" className="secondary-button" disabled={projectPage === 1} onClick={() => setProjectPage((page) => page - 1)}>Previous</button><span>Page {projectPage} of {projectPageCount}</span><button type="button" className="secondary-button" disabled={projectPage === projectPageCount} onClick={() => setProjectPage((page) => page + 1)}>Next</button></nav>}
+        </select></label><label className="sort-field" htmlFor="project-help"><span>Help wanted</span><select id="project-help" value={help} onChange={(event) => { setHelpFilter(event.target.value); setProjectPage(1) }}>
+          <option value="">All projects</option>
+          <option value="any">Looking for help</option>
+          {skillOptions.length > 0 && <optgroup label="Skill">{skillOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}</optgroup>}
+        </select></label></div><div className="filter-list showcase-filters">{categories.map((category) => <button key={category} type="button" className={`filter-chip ${selectedCategory === category ? 'is-active' : ''}`} onClick={() => { setSelectedCategory(category); setProjectPage(1) }}>{category}</button>)}</div>{filteredProjects.length ? <div className="catalog-grid">{filteredProjects.map((project, index) => <article key={project.id || project.name} className={`catalog-card accent-${project.accent || (index % 2 ? 'cyan' : 'violet')}`}><div className="catalog-header"><div className="project-icon small"><span /></div><span className="status-badge">{project.status || 'Published'}</span></div><div className="catalog-main"><div className="catalog-row"><span className="mini-label">{project.category}</span><span className="version-pill">{project.version}</span></div><h3>{project.name}</h3><p>{project.description}</p><TagList tags={project.helpSkills} label="Skills wanted" limit={4} /></div><div className="catalog-meta"><span>{project.maintainer}</span><span>{[`♥ ${project.likes || 0}`, project.contributors > 0 && `${project.contributors} ${project.contributors === 1 ? 'contributor' : 'contributors'}`].filter(Boolean).join(' · ')}</span></div><div className="catalog-footer"><span>{new Date(project.updated).toLocaleDateString()}</span><a className="card-button" href={projectHref(project.id || project.name)}>View project</a></div></article>)}</div> : <div className="empty-state-card">{projectsLoading ? 'Loading projects…' : projects.length ? 'No projects match these filters.' : 'No projects have been published yet. Share a public GitHub project for review.'}</div>}</section>
+            {projectPageCount > 1 && <nav className="project-pagination" aria-label="Project pages"><button type="button" className="secondary-button" disabled={currentPage === 1} onClick={() => setProjectPage(currentPage - 1)}>Previous</button><span>Page {currentPage} of {projectPageCount}</span><button type="button" className="secondary-button" disabled={currentPage === projectPageCount} onClick={() => setProjectPage(currentPage + 1)}>Next</button></nav>}
           </> : <ProjectGate checking={userLoading} onSignIn={signIn} />}
         </main>
       )}
       <footer className="site-footer"><a href="/admin">Staff sign in</a><span>Anonymous Hyena</span></footer>
-      {contributionOpen && <ContributionDialog user={user} onClose={() => setContributionOpen(false)} onSignIn={signIn} onConnectGithub={connectGithub} />}
+      {contributionOpen && <ContributionDialog user={user} onClose={() => { setContributionOpen(false); setDialogsClosed((value) => value + 1) }} onSignIn={signIn} onConnectGithub={connectGithub} />}
       {profileOpen && user && <ProfileDialog user={user} onClose={() => setProfileOpen(false)} onSaved={setUser} />}
       {signOutDialog}
       <CookieCard />
