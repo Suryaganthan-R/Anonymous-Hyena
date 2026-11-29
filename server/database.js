@@ -170,6 +170,9 @@ export class AppDatabase {
     if (!submissionColumns.some((column) => column.name === 'github_synced_at')) {
       this.connection.exec('ALTER TABLE submissions ADD COLUMN github_synced_at TEXT')
     }
+    if (!submissionColumns.some((column) => column.name === 'activity_checked_at')) {
+      this.connection.exec('ALTER TABLE submissions ADD COLUMN activity_checked_at TEXT')
+    }
   }
 
   getUser(googleId) {
@@ -232,6 +235,20 @@ export class AppDatabase {
     `
     const rows = status === 'all' ? this.connection.prepare(query).all() : this.connection.prepare(query).all(status)
     return rows.map(toSubmission)
+  }
+
+  /** Published projects, never checked first and then the longest since a check. */
+  listProjectsForActivityCheck(limit) {
+    return this.connection.prepare(`
+      SELECT * FROM submissions WHERE status = 'approved' AND hidden = 0
+      ORDER BY activity_checked_at ASC, rowid ASC LIMIT ?
+    `).all(limit).map(toSubmission)
+  }
+
+  /** Records a check. A missing push date leaves the saved one unchanged. */
+  saveActivityCheck(id, pushedAt) {
+    this.connection.prepare('UPDATE submissions SET pushed_at = COALESCE(?, pushed_at), activity_checked_at = ? WHERE id = ?')
+      .run(pushedAt || null, new Date().toISOString(), id)
   }
 
   findActiveSubmission(repoUrl) {
