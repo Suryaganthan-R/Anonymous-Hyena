@@ -8,13 +8,15 @@ import '@fontsource/jetbrains-mono/latin-400.css'
 import '@fontsource/jetbrains-mono/latin-700.css'
 import './App.css'
 import './Workflow.css'
-import './cyber.css'
 import { navItems, stats, projectCategories, projectCatalog } from './data/siteData'
 import AdminPortal from './AdminPortal'
 import ContributionDialog from './ContributionDialog'
 import ProfileDialog from './ProfileDialog'
 import CyberBackground from './CyberBackground'
-import { BellIcon, CodeIcon, EmblemHud, GitHubIcon, HyenaMark, LayersIcon, RocketIcon, SideDecor, WifiIcon, WorldMap } from './CyberArt'
+import NeoBackground from './NeoBackground'
+import ThemeSwitch from './ThemeSwitch'
+import { useTheme } from './useTheme'
+import { BellIcon, BrandMark, CodeIcon, EmblemHud, GitHubIcon, LayersIcon, RocketIcon, SideDecor, WifiIcon, WorldMap } from './CyberArt'
 import { requestJson } from './api'
 import hyenaImage from '../hyena.webp'
 
@@ -57,6 +59,7 @@ function NotificationCenter({ userId }) {
     <div className="notification-center">
       <button type="button" className="notification-button" aria-label={`Notifications${unreadCount ? `, ${unreadCount} unread` : ''}`} aria-expanded={open} onClick={toggleNotifications}>
         <BellIcon />
+        <span className="bell-glyph" aria-hidden="true" />
         {unreadCount > 0 && <span className="notification-count">{unreadCount > 9 ? '9+' : unreadCount}</span>}
       </button>
       {open && <section className="notification-popover" aria-label="Notifications">
@@ -111,7 +114,7 @@ function ProjectDetails({ project, onBack }) {
   )
 }
 
-function Header({ user, authError, onSignIn, onConnectGithub, onSignOut, onContribute, onProfile }) {
+function Header({ theme, onThemeChange, user, authError, onSignIn, onConnectGithub, onSignOut, onContribute, onProfile }) {
   const isStaff = ['manager', 'admin', 'superadmin'].includes(user?.role)
   const [dismissedAuthError, setDismissedAuthError] = useState('')
 
@@ -125,7 +128,7 @@ function Header({ user, authError, onSignIn, onConnectGithub, onSignOut, onContr
     <header className="topbar">
       {authError && dismissedAuthError !== authError && <div className="auth-error" role="alert">{authError}</div>}
       <a className="brand-wrap" aria-label="Anonymous Hyena home" href="/">
-        <div className="brand-mark" aria-hidden="true"><HyenaMark /></div>
+        <BrandMark />
         <div className="brand-copy"><span className="brand-name">ANONYMOUS HYENA</span><span className="brand-tag">Student Cybersecurity Suite</span></div>
       </a>
       <nav className="main-nav" aria-label="Main navigation">
@@ -135,6 +138,7 @@ function Header({ user, authError, onSignIn, onConnectGithub, onSignOut, onContr
         })}
       </nav>
       <div className="nav-actions">
+        <ThemeSwitch theme={theme} onChange={onThemeChange} />
         {user ? (
           <>
             <button type="button" className={`ghost-button github-button${user.github ? ' is-connected' : ''}`} onClick={onConnectGithub}><GitHubIcon />{user.github ? 'GitHub connected' : 'Connect GitHub'}</button>
@@ -158,6 +162,7 @@ function Header({ user, authError, onSignIn, onConnectGithub, onSignOut, onContr
 
 function App() {
   const isAdminRoute = window.location.pathname === '/admin'
+  const [theme, setTheme] = useTheme()
   const [selectedCategory, setSelectedCategory] = useState('All')
   const [searchQuery, setSearchQuery] = useState('')
   const [sortBy, setSortBy] = useState('recent')
@@ -233,8 +238,10 @@ function App() {
 
   if (isAdminRoute) {
     return <>
-      <CyberBackground />
+      {theme === 'cyber' && <CyberBackground />}
       <AdminPortal
+        theme={theme}
+        onThemeChange={setTheme}
         user={user}
         loading={userLoading}
         onSignIn={() => window.location.assign('/auth/google?next=%2Fadmin')}
@@ -248,9 +255,9 @@ function App() {
 
   return (
     <div className="page-shell">
-      <CyberBackground />
+      {theme === 'cyber' ? <CyberBackground /> : <NeoBackground />}
       <SideDecor />
-      <Header user={user} authError={authError} onSignIn={signIn} onConnectGithub={connectGithub} onSignOut={signOut} onContribute={() => setContributionOpen(true)} onProfile={() => setProfileOpen(true)} />
+      <Header theme={theme} onThemeChange={setTheme} user={user} authError={authError} onSignIn={signIn} onConnectGithub={connectGithub} onSignOut={signOut} onContribute={() => setContributionOpen(true)} onProfile={() => setProfileOpen(true)} />
       {selectedProjectId && selectedProjectId !== 'project-discovery' ? (
         <ProjectDetails project={selectedProject} onBack={closeProject} />
       ) : (
@@ -265,7 +272,7 @@ function App() {
             </div>
             <div className="hero-panel" aria-label="Hyena network overview">
               <div className="panel-header"><span className="status-pill live">LIVE</span><span className="panel-label"><WifiIcon />HYENA NETWORK</span></div>
-              <div className="hyena-emblem" aria-label="Hyena emblem"><EmblemHud /><img className="emblem-symbol" src={hyenaImage} alt="" /><span className="emblem-scan" /></div>
+              <div className="hyena-emblem" aria-label="Hyena emblem"><EmblemHud /><span className="emblem-ring" /><span className="emblem-ring ring-inner" /><img className="emblem-symbol" src={hyenaImage} alt="" /><span className="emblem-scan" /></div>
               <div className="panel-stats">{stats.length ? stats.map((stat) => <div key={stat.label} className="stat-box"><strong>{stat.value}</strong><span>{stat.label}</span></div>) : <div className="empty-state-box"><LayersIcon /><p><strong>{approvedProjects.length}</strong> community projects published</p></div>}</div>
             </div>
           </section>
