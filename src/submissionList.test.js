@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { filterByStatus, paginate, searchSubmissions } from './submissionList.js'
+import { filterByStatus, paginate, searchSubmissions, searchUsers, USERS_PER_PAGE } from './submissionList.js'
 
 const submissions = [
   { id: '1', name: 'ctrl_z', category: 'Tool', status: 'approved', submitterName: 'Asha', repoUrl: 'https://github.com/asha/ctrl_z' },
@@ -31,4 +31,22 @@ test('pages hold five items and report their range', () => {
 test('an out of range page moves back, such as after deleting the last item on it', () => {
   assert.equal(paginate([1, 2, 3, 4, 5], 2).page, 1)
   assert.deepEqual(paginate([], 4), { items: [], page: 1, pageCount: 1, first: 0, last: 0 })
+})
+
+test('user search covers name, email, GitHub login and role', () => {
+  const users = [
+    { id: 'a', name: 'Asha', email: 'asha@example.com', role: 'manager', github: { login: 'asha-sec' } },
+    { id: 'b', name: 'Ravi', email: 'ravi@college.edu', role: 'user', github: null },
+  ]
+  assert.deepEqual(ids(searchUsers(users, 'ASHA-SEC')), ['a'])
+  assert.deepEqual(ids(searchUsers(users, 'college')), ['b'])
+  assert.deepEqual(ids(searchUsers(users, 'manager asha')), ['a'])
+  assert.deepEqual(ids(searchUsers(users, 'manager ravi')), [])
+  assert.deepEqual(ids(searchUsers(users, '')), ['a', 'b'])
+})
+
+test('the user directory shows ten users a page', () => {
+  const users = Array.from({ length: 23 }, (_, index) => index)
+  assert.equal(paginate(users, 1, USERS_PER_PAGE).items.length, 10)
+  assert.deepEqual(paginate(users, 3, USERS_PER_PAGE), { items: [20, 21, 22], page: 3, pageCount: 3, first: 21, last: 23 })
 })

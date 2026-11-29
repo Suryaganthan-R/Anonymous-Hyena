@@ -466,6 +466,9 @@
 .admin-toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px; margin-bottom: 18px; }
 .admin-toolbar .admin-filters { margin: 0; padding-bottom: 0; border-bottom: 0; }
 .admin-search { flex: 0 1 400px; }
+.directory-toolbar { margin: 18px 0 0; }
+.directory-toolbar .admin-search { flex: 1 1 100%; }
+.directory-empty { margin-top: 18px; }
 .admin-filter-count { display: inline-block; min-width: 1.7em; margin-left: 8px; padding: 1px 5px; border: 1px solid currentColor; border-radius: 4px; font-size: 0.85em; text-align: center; }
 .admin-repo-link { display: inline-flex; }
 .admin-pagination { flex-wrap: wrap; }
