@@ -12,12 +12,13 @@ import { navItems, stats, projectCategories, projectCatalog } from './data/siteD
 import AdminPortal from './AdminPortal'
 import ContributionDialog from './ContributionDialog'
 import CookieCard from './CookieCard'
+import GitHubButton from './GitHubButton'
 import ProfileDialog from './ProfileDialog'
 import CyberBackground from './CyberBackground'
 import NeoBackground from './NeoBackground'
 import ThemeSwitch from './ThemeSwitch'
 import { useTheme } from './useTheme'
-import { BellIcon, BrandMark, CodeIcon, EmblemHud, GitHubIcon, LayersIcon, RocketIcon, SideDecor, WifiIcon, WorldMap } from './CyberArt'
+import { BellIcon, BrandMark, CodeIcon, EmblemHud, GoogleIcon, LayersIcon, RocketIcon, SideDecor, WifiIcon, WorldMap } from './CyberArt'
 import { requestJson } from './api'
 import hyenaImage from '../hyena.webp'
 
@@ -142,7 +143,7 @@ function Header({ theme, onThemeChange, user, authError, onSignIn, onConnectGith
         <ThemeSwitch theme={theme} onChange={onThemeChange} />
         {user ? (
           <>
-            <button type="button" className={`ghost-button github-button${user.github ? ' is-connected' : ''}`} onClick={onConnectGithub}><GitHubIcon />{user.github ? 'GitHub connected' : 'Connect GitHub'}</button>
+            <GitHubButton connected={Boolean(user.github)} onClick={onConnectGithub} />
             <NotificationCenter key={user.id} userId={user.id} />
             <details className="account-menu">
               <summary className="ghost-button">Account</summary>
@@ -154,7 +155,7 @@ function Header({ theme, onThemeChange, user, authError, onSignIn, onConnectGith
               </div>
             </details>
           </>
-        ) : <button type="button" className="ghost-button" onClick={onSignIn}>Sign in with Google</button>}
+        ) : <button type="button" className="ghost-button" onClick={onSignIn}><GoogleIcon />Sign in with Google</button>}
         <button type="button" className="primary-button" onClick={onContribute}><CodeIcon />Contribute</button>
       </div>
     </header>
