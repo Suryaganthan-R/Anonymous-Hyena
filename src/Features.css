@@ -28,6 +28,15 @@
   overflow-wrap: anywhere;
 }
 
+/* The header slides away while scrolling down and returns on the way up. */
+.topbar { transition: transform 0.28s ease; }
+/* Far enough to take its shadow with it. */
+.topbar.is-hidden { transform: translateY(calc(-100% - 32px)); }
+
+@media (prefers-reduced-motion: reduce) {
+  .topbar { transition: none; }
+}
+
 /* Card links keep the shape of the buttons they replaced. */
 a.card-button { text-align: center; text-decoration: none; }
 .project-card > a.card-button { align-self: flex-start; }

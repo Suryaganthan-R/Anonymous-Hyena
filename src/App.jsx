@@ -31,6 +31,7 @@ import { filterProjects, helpSkillOptions, trendingProjects } from './projectLis
 import { myProjectsHref, parseRoute, profileHref, projectHref } from './routes'
 import { paginate } from './submissionList'
 import { saveReturnRoute, setAddress, takeReturnRoute, useRoute } from './useRoute'
+import { useAutoHideHeader } from './useAutoHideHeader'
 import hyenaImage from '../hyena.webp'
 
 // Waits for the main page to be drawn when arriving from another page.
@@ -130,6 +131,7 @@ function ProjectGate({ checking, onSignIn }) {
 function Header({ theme, onThemeChange, user, authError, onSignIn, onConnectGithub, onSignOut, onContribute, onProfile, onOpenNotification }) {
   const isStaff = ['manager', 'admin', 'superadmin'].includes(user?.role)
   const [dismissedAuthError, setDismissedAuthError] = useState('')
+  const { ref: headerRef, hidden: headerHidden, show: showHeader } = useAutoHideHeader()
 
   useEffect(() => {
     if (!authError) return undefined
@@ -138,7 +140,7 @@ function Header({ theme, onThemeChange, user, authError, onSignIn, onConnectGith
   }, [authError])
 
   return (
-    <header className="topbar">
+    <header ref={headerRef} className={`topbar ${headerHidden ? 'is-hidden' : ''}`} onFocus={(event) => { if (event.target.matches(':focus-visible')) showHeader() }}>
       {authError && dismissedAuthError !== authError && <div className="auth-error" role="alert">{authError}</div>}
       <a className="brand-wrap" aria-label="Anonymous Hyena home" href="/">
         <BrandMark />
